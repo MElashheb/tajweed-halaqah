@@ -2747,6 +2747,7 @@
         liveRoomRef.set({
             status: "lobby",
             roomMode: selectedPlayMode,
+            levelName: currentPathName,
             team1Name: team1Name,
             team2Name: team2Name,
             score1: 0,
@@ -3018,7 +3019,9 @@
         Object.keys(indivPlayersMap).forEach(function(sId) {
             var st = indivPlayersMap[sId];
             var ans = answersMap[sId];
+            st.questionsAnswered = (st.questionsAnswered || 0) + 1;
             if (ans && ans.choice === qData.correct) {
+                st.correctCount = (st.correctCount || 0) + 1;
                 st.streak = (st.streak || 0) + 1;
                 if (st.streak > (st.maxStreak || 0)) st.maxStreak = st.streak;
                 var pts = 1 + (sId === fastestId ? 1 : 0) + (st.streak >= 3 ? 1 : 0);
@@ -3265,6 +3268,11 @@
 
         if (room.status === "lobby") {
             clearInterval(playerTimerInterval);
+            var wh = waitBox.querySelector("h3");
+            if (wh) wh.style.display = "block";
+            waitBox.style.background = "#f8fafc";
+            waitBox.style.border = "2px dashed #cbd5e1";
+            waitBox.style.padding = "30px 15px";
             waitBox.style.display = "block";
             qArea.style.display = "none";
             var waitMsgEl = document.getElementById("player-waiting-msg");
@@ -3396,27 +3404,132 @@
             clearInterval(playerTimerInterval);
             qArea.style.display = "none";
             waitBox.style.display = "block";
+            waitBox.style.background = "#ffffff";
+            waitBox.style.border = "none";
+            waitBox.style.padding = "10px 4px";
+            var waitHeading = waitBox.querySelector("h3");
+            if (waitHeading) waitHeading.style.display = "none";
+
             if (playerRole === "individual" && room.students) {
-                var rankedList = Object.keys(room.students).map(function(id) { return room.students[id]; })
-                    .sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
+                var rankedList = Object.keys(room.students).map(function(id) {
+                    var obj = Object.assign({}, room.students[id]);
+                    obj._id = id;
+                    return obj;
+                }).sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
+
+                var myStudentObj = room.students[playerStudentId] || { name: playerStudentName, score: 0, streak: 0, maxStreak: 0 };
+                var lvlName = room.levelName || "easy";
+                var myEarnedBadges = computeIndividualStudentBadges(myStudentObj, lvlName, room.totalQuestions || 0, true);
+
                 var finWaitEl = document.getElementById("player-waiting-msg");
                 finWaitEl.innerHTML = "";
-                var finTitle = document.createElement("strong");
-                finTitle.style.fontSize = "1.3em";
-                finTitle.style.color = "#1b4332";
-                finTitle.textContent = "🏆 Match Completed! / انتهى التحدي";
-                finWaitEl.appendChild(finTitle);
-                finWaitEl.appendChild(document.createElement("br"));
-                finWaitEl.appendChild(document.createElement("br"));
-                rankedList.slice(0, 5).forEach(function(s, idx) {
-                    if (idx > 0) finWaitEl.appendChild(document.createElement("br"));
-                    finWaitEl.appendChild(document.createTextNode("#" + (idx + 1) + " "));
-                    var nameStrong = document.createElement("strong");
-                    nameStrong.textContent = s.name;
-                    finWaitEl.appendChild(nameStrong);
-                    finWaitEl.appendChild(document.createTextNode(": " + (s.score || 0) + " pts"));
+
+                // Header: Challenge Completed! / انتهى التحدي 🏆
+                var topTitle = document.createElement("div");
+                topTitle.style.fontWeight = "bold";
+                topTitle.style.fontSize = "1.15em";
+                topTitle.style.color = "#1b4332";
+                topTitle.style.marginBottom = "6px";
+                topTitle.textContent = "Challenge Completed! / انتهى التحدي 🏆";
+                finWaitEl.appendChild(topTitle);
+
+                // Champion Banner
+                var champEl = document.createElement("div");
+                champEl.className = "summary-score";
+                champEl.style.fontSize = "1.9em";
+                champEl.style.margin = "6px 0";
+                if (rankedList.length > 0) {
+                    champEl.textContent = "🏆 Champion: " + rankedList[0].name + " (" + (rankedList[0].score || 0) + " pts)!";
+                } else {
+                    champEl.textContent = "🏆 Match Completed!";
+                }
+                finWaitEl.appendChild(champEl);
+
+                // Personal standing & Level metadata
+                var myRankIdx = rankedList.findIndex(function(item) { return item._id === playerStudentId; });
+                var subLine = document.createElement("div");
+                subLine.style.color = "#475569";
+                subLine.style.fontSize = "1.02em";
+                subLine.style.margin = "8px 0 4px 0";
+                subLine.textContent = (myRankIdx !== -1
+                    ? ("You finished #" + (myRankIdx + 1) + " with " + (myStudentObj.score || 0) + " pts!")
+                    : ("Your Score: " + (myStudentObj.score || 0) + " pts"));
+                finWaitEl.appendChild(subLine);
+
+                var metaLine = document.createElement("div");
+                metaLine.style.color = "#64748b";
+                metaLine.style.fontSize = "0.88em";
+                metaLine.style.marginBottom = "14px";
+                metaLine.textContent = "Individual Student Mode • Level: " + lvlName.toUpperCase();
+                finWaitEl.appendChild(metaLine);
+
+                // Mastery Badges Earned Banner (Yellow Card matching screenshot)
+                if (myEarnedBadges.length > 0) {
+                    var badgeBanner = document.createElement("div");
+                    badgeBanner.className = "new-badges-banner";
+
+                    var badgeH4 = document.createElement("h4");
+                    badgeH4.textContent = "🎉 Mastery Badges Earned / أوسمة مكتسبة في هذه الجولة!";
+                    badgeBanner.appendChild(badgeH4);
+
+                    var pillRow = document.createElement("div");
+                    pillRow.className = "unlocked-pill-row";
+                    myEarnedBadges.forEach(function(b) {
+                        var pill = document.createElement("span");
+                        pill.className = "unlocked-pill";
+                        pill.textContent = b.icon + " " + b.titleEn + " (" + b.titleAr + ")";
+                        pillRow.appendChild(pill);
+                    });
+                    badgeBanner.appendChild(pillRow);
+                    finWaitEl.appendChild(badgeBanner);
+                }
+
+                // Final Student Leaderboard Box (Purple Card matching screenshot)
+                var lbCard = document.createElement("div");
+                lbCard.style.margin = "16px 0 6px 0";
+                lbCard.style.background = "#f5f3ff";
+                lbCard.style.border = "2px solid #c4b5fd";
+                lbCard.style.borderRadius = "10px";
+                lbCard.style.padding = "15px";
+                lbCard.style.textAlign = "left";
+
+                var lbTitle = document.createElement("h3");
+                lbTitle.style.marginTop = "0";
+                lbTitle.style.marginBottom = "10px";
+                lbTitle.style.color = "#5b21b6";
+                lbTitle.style.fontSize = "1.05em";
+                lbTitle.textContent = "🏅 Final Student Leaderboard / الترتيب النهائي للطلاب";
+                lbCard.appendChild(lbTitle);
+
+                rankedList.forEach(function(st, idx) {
+                    var row = document.createElement("div");
+                    row.className = "indiv-podium-row";
+                    if (st._id === playerStudentId) {
+                        row.style.background = "#ede9fe";
+                        row.style.borderRadius = "6px";
+                    }
+
+                    var leftSpan = document.createElement("span");
+                    var rankStrong = document.createElement("strong");
+                    rankStrong.textContent = "#" + (idx + 1);
+                    leftSpan.appendChild(rankStrong);
+                    leftSpan.appendChild(document.createTextNode(" " + st.name + " (Max Streak: 🔥 " + (st.maxStreak || 0) + ")"));
+
+                    var rightStrong = document.createElement("strong");
+                    rightStrong.textContent = (st.score || 0) + " pts";
+
+                    row.appendChild(leftSpan);
+                    row.appendChild(rightStrong);
+                    lbCard.appendChild(row);
                 });
+
+                finWaitEl.appendChild(lbCard);
             } else {
+                var waitHeading2 = waitBox.querySelector("h3");
+                if (waitHeading2) waitHeading2.style.display = "block";
+                waitBox.style.background = "#f8fafc";
+                waitBox.style.border = "2px dashed #cbd5e1";
+                waitBox.style.padding = "30px 15px";
                 var finTeamEl = document.getElementById("player-waiting-msg");
                 finTeamEl.innerHTML = "";
                 var finTeamTitle = document.createElement("strong");
@@ -4685,6 +4798,40 @@
         });
     }
 
+    function computeIndividualStudentBadges(studentObj, levelName, totalQCount, persistToLocal) {
+        var unlocked = getUnlockedBadgesMap();
+        var earned = [];
+        function addBadge(id) {
+            var b = MASTERY_BADGES.find(function(item) { return item.id === id; });
+            if (!b) return;
+            earned.push(b);
+            if (persistToLocal && !unlocked[id]) {
+                unlocked[id] = Date.now();
+            }
+        }
+        addBadge("first_step");
+        var maxStr = studentObj.maxStreak || studentObj.streak || 0;
+        var sc = studentObj.score || 0;
+        if (maxStr >= 3) addBadge("streak_3");
+        if (maxStr >= 5) addBadge("streak_5");
+        if (sc >= 15) addBadge("high_scorer");
+
+        var denom = totalQCount || studentObj.questionsAnswered || 0;
+        if (denom > 0 && typeof studentObj.correctCount === "number") {
+            var pct = (studentObj.correctCount / denom) * 100;
+            if (pct >= 90) addBadge("sharpshooter");
+        }
+
+        if (levelName === "easy") addBadge("core_master");
+        if (levelName === "advanced") addBadge("adv_master");
+        if (levelName === "expert") addBadge("expert_master");
+
+        if (persistToLocal) {
+            saveUnlockedBadgesMap(unlocked);
+        }
+        return earned;
+    }
+
     function evaluateMatchMasteryBadges() {
         var unlocked = getUnlockedBadgesMap();
         var earnedThisMatch = [];
@@ -4715,7 +4862,7 @@
         if (topScore >= 15) award("high_scorer");
 
         if (matchHistory && matchHistory.length > 0) {
-            var correctCount = matchHistory.filter(function(item) { return item.isCorrect; }).length;
+            var correctCount = matchHistory.filter(function(item) { return item.wasCorrect; }).length;
             var pct = (correctCount / matchHistory.length) * 100;
             if (pct >= 90) award("sharpshooter");
         }
@@ -4808,7 +4955,14 @@
 
         if (liveRoomRef) {
             var roomToClean = liveRoomRef;
-            roomToClean.update({ status: "finished", score1: score1, score2: score2, students: indivPlayersMap });
+            roomToClean.update({
+                status: "finished",
+                levelName: currentPathName,
+                totalQuestions: activePath.length,
+                score1: score1,
+                score2: score2,
+                students: indivPlayersMap
+            });
             // Remove finished room from Firebase 60 seconds after students view final scores
             setTimeout(function() {
                 roomToClean.remove();
