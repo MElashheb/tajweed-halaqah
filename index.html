@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v8.1</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v10.0</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -236,6 +236,52 @@
         .new-badges-banner h4 { margin: 0 0 8px 0; color: #854d0e; font-size: 1.05em; }
         .unlocked-pill-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
         .unlocked-pill { background: #fff; border: 1px solid #f59e0b; color: #78350f; padding: 5px 12px; border-radius: 999px; font-weight: bold; font-size: 0.88em; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
+
+        /* Spot-the-Rule Ayah Interactive Word Buttons */
+        .ayah-spot-box {
+            display: none;
+            background: #fffbeb;
+            border: 2px solid #f59e0b;
+            border-radius: 12px;
+            padding: 18px 14px;
+            margin: 12px 0;
+            text-align: center;
+            font-family: 'Amiri', serif;
+            font-size: 2.05em;
+            line-height: 1.9;
+        }
+        .ayah-word-btn {
+            font-family: 'Amiri', serif;
+            font-size: 1em;
+            background: #ffffff;
+            border: 2px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 6px 14px;
+            margin: 4px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            color: #1e293b;
+        }
+        .ayah-word-btn:hover:not(:disabled) {
+            border-color: #d97706;
+            background: #fef3c7;
+            transform: translateY(-2px);
+        }
+        .ayah-word-btn.spot-correct {
+            background: #d4edda !important;
+            border-color: #28a745 !important;
+            color: #14532d !important;
+            font-weight: bold;
+        }
+        .ayah-word-btn.spot-wrong {
+            background: #f8d7da !important;
+            border-color: #dc3545 !important;
+        }
+        .makhraj-zone-btn.active-zone {
+            background: #1b4332 !important;
+            color: #ffffff !important;
+            border-color: #1b4332 !important;
+        }
     </style>
 </head>
 <body>
@@ -314,6 +360,22 @@
                     <span id="tajweed-rule-note" style="font-size:0.82em; color:#334155;">Qalqalah Kubra on paused Dal (دْ) — Surah Al-Ikhlas 112:1</span>
                     <button type="button" class="husary-btn" id="lab-speak-btn" data-action="speak-lab-sample">🎧 Play Al-Husary</button>
                 </div>
+            </div>
+        </div>
+
+        <div class="lab-card" style="margin-top:12px;">
+            <strong style="color:#1b4332;">🗣️ Makharij Al-Huruf (5 Main Articulation Zones) / مخارج الحروف الرئيسية</strong>
+            <p style="font-size:0.85em; color:#475569; margin:6px 0;">Click an articulation zone to inspect its letters and hear their pronunciation:</p>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
+                <button type="button" class="nav-btn makhraj-zone-btn active-zone" data-action="show-makhraj" data-zone="jawf">1. Al-Jawf (الجوف)</button>
+                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="halq">2. Al-Halq (الحلق)</button>
+                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="lisan">3. Al-Lisan (اللسان)</button>
+                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="shafatayn">4. Ash-Shafatayn (الشفتان)</button>
+                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="khayshum">5. Al-Khayshum (الخيشوم)</button>
+            </div>
+            <div id="makhraj-display-box" style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px; text-align:center;">
+                <div id="makhraj-letters" style="font-family:'Amiri',serif; font-size:1.7em; color:#1b4332; font-weight:bold;" dir="rtl">ا ، و ، ي (حروف المد الثلاثة)</div>
+                <div id="makhraj-desc" style="font-size:0.85em; color:#334155; margin-top:4px;">Al-Jawf (Oral & Throat Cavity): Produces the 3 elongated Madd letters.</div>
             </div>
         </div>
     </div>
@@ -434,6 +496,17 @@
                     <label for="input-team2">Team 2 Name / اسم الفريق الثاني:</label>
                     <input type="text" id="input-team2" value="Team Al-Huda">
                 </div>
+            </div>
+
+            <div style="background:#fffbeb; border:1px solid #fcd34d; padding:10px 12px; border-radius:8px; margin-bottom:12px; text-align:left; display:flex; flex-direction:column; gap:8px;">
+                <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#92400e; cursor:pointer; font-size:0.9em;">
+                    <input type="checkbox" id="chk-juz-amma-only" style="width:17px; height:17px; accent-color:#d97706;">
+                    <span>📖 Juz 'Amma Audio Filter (Surahs 78–114 Only) / تلاوات جزء عمّ فقط</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; font-weight:bold; color:#7c2d12; cursor:pointer; font-size:0.88em;">
+                    <input type="checkbox" id="chk-limit-audio-replays" style="width:17px; height:17px; accent-color:#d97706;">
+                    <span>🎧 Limit Audio Recitation to 2 Listens per Question / تحديد الاستماع بمرتين</span>
+                </label>
             </div>
 
             <div id="live-setup-options" style="display:none; background:#f0fdf4; border:1px solid #86efac; padding:12px; border-radius:8px; margin-bottom:12px; text-align:left;">
@@ -557,6 +630,10 @@
                     <span class="q-ar" id="player-q-ar" dir="rtl">السؤال بالعربية</span>
                 </div>
 
+                <div id="player-live-lifeline-bar" style="display:none; margin-bottom:10px; text-align:right;">
+                    <button type="button" class="nav-btn" id="btn-player-5050" data-action="player-use-5050" style="background:#fef3c7; border-color:#f59e0b; color:#92400e; font-weight:bold;">🎯 Team 50/50 Lifeline (1 Left)</button>
+                </div>
+                <div id="player-ayah-spot-box" class="ayah-spot-box" dir="rtl"></div>
                 <div id="player-options" class="options"></div>
                 <div id="player-feedback" class="feedback"></div>
                 <div id="player-progress" class="progress-text" style="margin-top:14px; text-align:center;">Question 1 of 10</div>
@@ -595,6 +672,8 @@
                 <span class="q-ar" id="q-ar-text" dir="rtl">جاري تحميل السؤال...</span>
             </div>
             
+            <div id="host-live-lifeline-status" style="display:none; text-align:center; margin-bottom:8px; font-size:0.85em; font-weight:bold; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; border-radius:6px; padding:4px 10px;"></div>
+            <div id="host-ayah-spot-box" class="ayah-spot-box" dir="rtl"></div>
             <div id="options" class="options"></div>
             
             <div class="post-fail-actions">
@@ -641,6 +720,7 @@
                     <h3 style="margin: 0; color: #1b4332; font-size: 1.05em;">📋 Match Review & Summary / مراجعة أسئلة المباراة</h3>
                     <div class="no-print" style="display: flex; gap: 6px;">
                         <button type="button" class="nav-btn" data-action="print-certificate" style="background: #2d6a4f; color: white;">🖨️ Print Certificate / طباعة الشهادة</button>
+                        <button type="button" class="nav-btn" data-action="download-certificate-png" style="background: #0f766e; color: white;">🖼️ Save Certificate PNG / حفظ الشهادة كصورة</button>
                         <button type="button" class="nav-btn" data-action="export-match-report" style="background: #0284c7; color: white;">📄 Export Report / تصدير التقرير</button>
                     </div>
                 </div>
@@ -1057,8 +1137,46 @@
     // SHAYKH MAHMOUD KHALIL AL-HUSARY AUDIO PLAYER (EveryAyah CDN)
     // =========================================================================
     var husaryAudioPlayer = new Audio();
+    var husaryPreloadAudio = new Audio();
     var currentHostHusaryCode = null;
     var currentPlayerHusaryCode = null;
+    var husaryPlayCountThisRound = 0;
+
+    function preloadNextHusaryAyah() {
+        if (!Array.isArray(activePath)) return;
+        var nextQ = activePath[currentQuestion + 1];
+        if (nextQ && nextQ.husaryCode && nextQ.husaryCode.length === 6) {
+            try {
+                husaryPreloadAudio.preload = "auto";
+                husaryPreloadAudio.src = "https://everyayah.com/data/Husary_128kbps/" + nextQ.husaryCode + ".mp3";
+            } catch (e) {}
+        }
+    }
+
+    function isAudioReplayLimitEnabled() {
+        var chk = document.getElementById("chk-limit-audio-replays");
+        return Boolean(chk && chk.checked);
+    }
+
+    function refreshHusaryReplayButtons() {
+        var limitActive = isAudioReplayLimitEnabled();
+        var hostBtn = document.querySelector('[data-action="host-play-husary"]');
+        var playerBtn = document.querySelector('[data-action="player-play-husary"]');
+        [hostBtn, playerBtn].forEach(function(btn) {
+            if (!btn) return;
+            if (!btn.getAttribute("data-orig-label")) {
+                btn.setAttribute("data-orig-label", btn.textContent);
+            }
+            if (limitActive && husaryPlayCountThisRound >= 2) {
+                btn.disabled = true;
+                btn.textContent = "🔒 2/2 Listens Used / انتهت مرات الاستماع";
+            } else {
+                btn.disabled = false;
+                var suffix = limitActive ? (" (" + husaryPlayCountThisRound + "/2)") : "";
+                btn.textContent = btn.getAttribute("data-orig-label") + suffix;
+            }
+        });
+    }
 
     function setHusaryButtonsState(state) {
         var btns = document.querySelectorAll('[data-action="host-play-husary"], [data-action="player-play-husary"], #lab-speak-btn');
@@ -1080,13 +1198,26 @@
     }
 
     husaryAudioPlayer.onplaying = function() { setHusaryButtonsState("playing"); };
-    husaryAudioPlayer.onended = function() { setHusaryButtonsState("idle"); };
-    husaryAudioPlayer.onerror = function() { setHusaryButtonsState("idle"); };
+    husaryAudioPlayer.onended = function() {
+        setHusaryButtonsState("idle");
+        refreshHusaryReplayButtons();
+    };
+    husaryAudioPlayer.onerror = function() {
+        setHusaryButtonsState("idle");
+        refreshHusaryReplayButtons();
+    };
 
-    function playHusaryAyah(surahAyahCode, fallbackArabicText) {
+    function playHusaryAyah(surahAyahCode, fallbackArabicText, countTowardsLimit) {
         if (!surahAyahCode || surahAyahCode.length !== 6) {
             if (fallbackArabicText) speakArabic(fallbackArabicText);
             return;
+        }
+        if (countTowardsLimit && isAudioReplayLimitEnabled() && husaryPlayCountThisRound >= 2) {
+            refreshHusaryReplayButtons();
+            return;
+        }
+        if (countTowardsLimit) {
+            husaryPlayCountThisRound++;
         }
         stopHusaryAudio();
         if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -1142,6 +1273,34 @@
         }
     };
     var currentLabSample = tajweedLabSamples.qalqalah;
+
+    var makharijZones = {
+        jawf: {
+            letters: "ا ، و ، ي (حروف المد الثلاثة)",
+            desc: "1. Al-Jawf (Oral & Throat Cavity / الجوف): Produces the 3 elongated Madd letters.",
+            tts: "آ ، أو ، إي"
+        },
+        halq: {
+            letters: "ء هـ  |  ع ح  |  غ خ",
+            desc: "2. Al-Halq (Throat / الحلق): Deep throat (ء هـ), middle throat (ع ح), and closest throat (غ خ).",
+            tts: "أَ ، هَ ، عَ ، حَ ، غَ ، خَ"
+        },
+        lisan: {
+            letters: "ق ك | ج ش ي | ض | ل ن ر | ط د ت | ص ز س | ظ ذ ث",
+            desc: "3. Al-Lisan (Tongue / اللسان): 10 specific articulation points producing 18 Arabic letters.",
+            tts: "قَ ، كَ ، جَ ، شَ ، ضَ ، لَ ، نَ ، رَ"
+        },
+        shafatayn: {
+            letters: "ف ، ب ، م ، و (غير المدية)",
+            desc: "4. Ash-Shafatayn (Lips / الشفتان): Fa' from inner lower lip + upper incisors; Ba', Meem, and Waw from both lips.",
+            tts: "فَ ، بَ ، مَ ، وَ"
+        },
+        khayshum: {
+            letters: "نّ ، مّ (الغنة الكاملة)",
+            desc: "5. Al-Khayshum (Nasal Passage / الخيشوم): Produces the 2-beat nasal Ghunnah resonance.",
+            tts: "إِنَّ ، ثُمَّ"
+        }
+    };
 
     function speakArabic(text) {
         if (!('speechSynthesis' in window)) {
@@ -1307,6 +1466,37 @@
     // =========================================================================
     var dualLanguagePaths = {
         easy: [
+            {
+                topic: "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية",
+                type: "spot-word",
+                husaryCode: "113002",
+                husaryLabel: "Surah Al-Falaq 113:2 — مِنْ شَرِّ مَا خَلَقَ",
+                qEn: "Tap the exact phrase in the Ayah where True Ikhfa' (إخفاء حقيقي) occurs:",
+                qAr: "اضغط على الموضع الذي يقع فيه حكم الإخفاء الحقيقي في الآية:",
+                options: [
+                    { en: "مِنْ شَرِّ", ar: "مِنْ شَرِّ" },
+                    { en: "مَا", ar: "مَا" },
+                    { en: "خَلَقَ", ar: "خَلَقَ" }
+                ],
+                correct: 0,
+                explanation: "Noon Sakinah in (مِنْ) is followed by Sheen (ش) in (شَرِّ), producing True Ikhfa'. / نون ساكنة بعدها شين في (مِنْ شَرِّ) حكمها الإخفاء الحقيقي."
+            },
+            {
+                topic: "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية",
+                type: "spot-word",
+                husaryCode: "112001",
+                husaryLabel: "Surah Al-Ikhlas 112:1 — قُلْ هُوَ اللَّهُ أَحَدٌ",
+                qEn: "Tap the word in Surah Al-Ikhlas (112:1) that ends with Qalqalah Kubra when stopping:",
+                qAr: "اضغط على الكلمة التي تنتهي بقلقلة كبرى عند الوقف في سورة الإخلاص:",
+                options: [
+                    { en: "قُلْ", ar: "قُلْ" },
+                    { en: "هُوَ", ar: "هُوَ" },
+                    { en: "اللَّهُ", ar: "اللَّهُ" },
+                    { en: "أَحَدٌ", ar: "أَحَدٌ" }
+                ],
+                correct: 3,
+                explanation: "Stopping on (أَحَدٌ) makes the final Dal (دْ) sakin, triggering Qalqalah Kubra. / الوقف على (أَحَدٌ) يسكن الدال فتُقلقل قلقلة كبرى."
+            },
             {
                 topic: "🎧 Al-Husary Audio Listening / استماع لتلاوة الحصري",
                 husaryCode: "112001",
@@ -1775,6 +1965,21 @@
         ],
         advanced: [
             {
+                topic: "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية",
+                type: "spot-word",
+                husaryCode: "111001",
+                husaryLabel: "Surah Al-Masad 111:1 — تَبَّتْ يَدَا أَبِي لَهَبٍ وَتَبَّ",
+                qEn: "Tap the exact phrase in Surah Al-Masad (111:1) containing Idgham with Ghunnah (إدغام بغنة):",
+                qAr: "اضغط على الموضع الذي يحتوي على إدغام بغنة في سورة المسد (١١١:١):",
+                options: [
+                    { en: "تَبَّتْ", ar: "تَبَّتْ" },
+                    { en: "يَدَا أَبِي", ar: "يَدَا أَبِي" },
+                    { en: "لَهَبٍ وَتَبَّ", ar: "لَهَبٍ وَتَبَّ" }
+                ],
+                correct: 2,
+                explanation: "Tanween on (لَهَبٍ) followed by Waw (و) in (وَتَبَّ) forms Idgham with Ghunnah. / تنوين الكسر في (لَهَبٍ) بعده واو في (وَتَبَّ) حكمه إدغام بغنة."
+            },
+            {
                 topic: "🎧 Al-Husary Audio Listening / استماع لتلاوة الحصري",
                 husaryCode: "113002",
                 husaryLabel: "Surah Al-Falaq 113:2 — مِنْ شَرِّ مَا خَلَقَ",
@@ -2109,6 +2314,22 @@
             }
         ],
         expert: [
+            {
+                topic: "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية",
+                type: "spot-word",
+                husaryCode: "001007",
+                husaryLabel: "Surah Al-Fatihah 1:7 — غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ",
+                qEn: "Tap the exact word in Surah Al-Fatihah (1:7) requiring 6-beat Madd Lazim Kalimi Muthaqal:",
+                qAr: "اضغط على الكلمة التي فيها مد لازم كلمي مثقل (٦ حركات) في الفاتحة:",
+                options: [
+                    { en: "غَيْرِ", ar: "غَيْرِ" },
+                    { en: "الْمَغْضُوبِ", ar: "الْمَغْضُوبِ" },
+                    { en: "عَلَيْهِمْ", ar: "عَلَيْهِمْ" },
+                    { en: "وَلَا الضَّالِّينَ", ar: "وَلَا الضَّالِّينَ" }
+                ],
+                correct: 3,
+                explanation: "In (الضَّالِّينَ), the Madd Alif is followed by a doubled Lam (لّ) in the same word, requiring 6 Harakat. / في (الضَّالِّينَ) جاء بعد حرف المد حرف مشدد في كلمة واحدة فيُمد ٦ حركات لزوماً."
+            },
             {
                 topic: "🎧 Al-Husary Audio Listening / استماع لتلاوة الحصري",
                 husaryCode: "001007",
@@ -2664,16 +2885,30 @@
         });
         if (filteredList.length === 0) filteredList = combinedList;
 
+        var juzAmmaOnly = document.getElementById("chk-juz-amma-only") && document.getElementById("chk-juz-amma-only").checked;
+        if (juzAmmaOnly) {
+            var juzFiltered = filteredList.filter(function(q) {
+                if (!q.husaryCode) return true;
+                var surahNum = parseInt(q.husaryCode.slice(0, 3), 10);
+                return surahNum >= 78 && surahNum <= 114;
+            });
+            if (juzFiltered.length > 0) filteredList = juzFiltered;
+        }
+
         var targetCount = parseInt(localStorage.getItem("tajweed_q_count") || "10", 10);
         if (targetCount > filteredList.length) targetCount = filteredList.length;
 
         function formatQuestionEntry(q) {
+            var isSpotWord = (q.type === "spot-word");
             var clonedOptions = q.options.map(function(opt, idx) {
                 return { opt: opt, isCorrect: idx === q.correct };
             });
-            shuffleArray(clonedOptions);
+            if (!isSpotWord) {
+                shuffleArray(clonedOptions);
+            }
             var newCorrectIndex = clonedOptions.findIndex(function(item) { return item.isCorrect; });
             return {
+                type: q.type || "mcq",
                 topic: q.topic,
                 husaryCode: q.husaryCode || "",
                 husaryLabel: q.husaryLabel || "",
@@ -2807,6 +3042,7 @@
             totalQuestions: activePath.length,
             timeLimit: timeLimit,
             players: { team1: false, team2: false },
+            lifelines: { team1: { fiftyFifty: true }, team2: { fiftyFifty: true } },
             students: {},
             answers: {},
             createdAt: firebase.database.ServerValue.TIMESTAMP
@@ -2881,6 +3117,21 @@
         roomPill.textContent = "Room: " + liveRoomCode;
 
         if (!isIndiv) {
+            liveRoomRef.child("lifelines").on("value", function(lSnap) {
+                var ll = lSnap.val() || {};
+                var usedList = [];
+                if (ll.team1 && ll.team1.fiftyFifty === false) usedList.push("🎯 " + team1Name + " used 50/50");
+                if (ll.team2 && ll.team2.fiftyFifty === false) usedList.push("🎯 " + team2Name + " used 50/50");
+                var statusBanner = document.getElementById("host-live-lifeline-status");
+                if (statusBanner) {
+                    if (usedList.length > 0) {
+                        statusBanner.textContent = usedList.join("   •   ");
+                        statusBanner.style.display = "block";
+                    } else {
+                        statusBanner.style.display = "none";
+                    }
+                }
+            });
             liveRoomRef.child("answers").on("value", function(snap) {
                 if (liveRoundResolved) return;
                 var ans = snap.val() || {};
@@ -2942,12 +3193,14 @@
             timeLimit: timeLimit,
             questionStartedAt: firebase.database.ServerValue.TIMESTAMP,
             currentQuestion: {
+                type: qData.type || "mcq",
                 topic: qData.topic,
                 husaryCode: qData.husaryCode || "",
                 husaryLabel: qData.husaryLabel || "",
                 qEn: qData.qEn,
                 qAr: qData.qAr,
-                options: qData.options
+                options: qData.options,
+                correct: qData.correct
             },
             answers: null,
             roundResult: null
@@ -3368,9 +3621,54 @@
                 startPlayerSyncedTimer(room.timeLimit || 20, room.questionStartedAt);
             }
 
+            var isSpotQ = (room.currentQuestion.type === "spot-word");
+            var pSpotBox = document.getElementById("player-ayah-spot-box");
             var optContainer = document.getElementById("player-options");
-            optContainer.innerHTML = "";
-            for (var i = 0; i < room.currentQuestion.options.length; i++) {
+            var pLifelineBar = document.getElementById("player-live-lifeline-bar");
+            var p5050Btn = document.getElementById("btn-player-5050");
+
+            if (pLifelineBar && p5050Btn) {
+                if (playerRole === "team" && !isSpotQ) {
+                    pLifelineBar.style.display = "block";
+                    var myTeamLL = (room.lifelines && room.lifelines["team" + playerTeamNumber]) ? room.lifelines["team" + playerTeamNumber] : { fiftyFifty: true };
+                    var has5050 = (myTeamLL.fiftyFifty !== false);
+                    p5050Btn.disabled = !has5050 || playerHasAnsweredCurrent;
+                    p5050Btn.textContent = has5050 ? "🎯 Team 50/50 Lifeline (1 Left)" : "🎯 50/50 Used";
+                    p5050Btn.style.opacity = has5050 ? "1" : "0.5";
+                } else {
+                    pLifelineBar.style.display = "none";
+                }
+            }
+
+            if (isSpotQ && pSpotBox) {
+                optContainer.style.display = "none";
+                optContainer.innerHTML = "";
+                pSpotBox.style.display = "block";
+                pSpotBox.innerHTML = "";
+                for (var sIdx = 0; sIdx < room.currentQuestion.options.length; sIdx++) {
+                    var wOpt = room.currentQuestion.options[sIdx];
+                    var wBtn = document.createElement("button");
+                    wBtn.type = "button";
+                    wBtn.className = "ayah-word-btn";
+                    wBtn.setAttribute("data-action", "player-submit-answer");
+                    wBtn.setAttribute("data-index", sIdx);
+                    wBtn.disabled = playerHasAnsweredCurrent;
+                    wBtn.textContent = wOpt.ar || wOpt.en;
+                    if (playerHasAnsweredCurrent && myExistingAnswer.choice === sIdx) {
+                        wBtn.style.background = "#dbeafe";
+                        wBtn.style.borderColor = "#2563eb";
+                        wBtn.style.fontWeight = "bold";
+                    }
+                    pSpotBox.appendChild(wBtn);
+                }
+            } else {
+                if (pSpotBox) {
+                    pSpotBox.style.display = "none";
+                    pSpotBox.innerHTML = "";
+                }
+                optContainer.style.display = "flex";
+                optContainer.innerHTML = "";
+                for (var i = 0; i < room.currentQuestion.options.length; i++) {
                 var opt = room.currentQuestion.options[i];
                 var rowDiv = document.createElement("div");
                 rowDiv.className = "opt-row";
@@ -3410,6 +3708,7 @@
                 rowDiv.appendChild(btn);
                 rowDiv.appendChild(audioBtn);
                 optContainer.appendChild(rowDiv);
+                }
             }
 
             if (playerHasAnsweredCurrent) {
@@ -3431,6 +3730,13 @@
                     pButtons[k].style.background = "#d4edda";
                     pButtons[k].style.borderColor = "#28a745";
                     pButtons[k].style.fontWeight = "bold";
+                }
+            }
+            var pSpotButtons = document.querySelectorAll("#player-ayah-spot-box .ayah-word-btn");
+            for (var sk = 0; sk < pSpotButtons.length; sk++) {
+                pSpotButtons[sk].disabled = true;
+                if (sk === res.correctIndex) {
+                    pSpotButtons[sk].classList.add("spot-correct");
                 }
             }
             var myPts = 0;
@@ -3574,6 +3880,22 @@
                 });
 
                 finWaitEl.appendChild(lbCard);
+
+                var pngBtnIndiv = document.createElement("button");
+                pngBtnIndiv.type = "button";
+                pngBtnIndiv.className = "action-btn";
+                pngBtnIndiv.style.background = "#0f766e";
+                pngBtnIndiv.style.marginTop = "12px";
+                pngBtnIndiv.textContent = "🖼️ Save My Certificate PNG / حفظ شهادتي كصورة";
+                pngBtnIndiv.onclick = function() {
+                    downloadCertificatePng(
+                        myStudentObj.name || playerStudentName,
+                        "Individual Student Mode • Level: " + lvlName.toUpperCase() + (myRankIdx !== -1 ? (" • Rank #" + (myRankIdx + 1)) : ""),
+                        "Final Score: " + (myStudentObj.score || 0) + " pts (Max Streak: " + (myStudentObj.maxStreak || 0) + ")",
+                        myEarnedBadges
+                    );
+                };
+                finWaitEl.appendChild(pngBtnIndiv);
             } else {
                 var t1Name = room.team1Name || "Team 1";
                 var t2Name = room.team2Name || "Team 2";
@@ -3700,6 +4022,22 @@
                 });
 
                 finTeamEl.appendChild(teamCard);
+
+                var pngBtnTeam = document.createElement("button");
+                pngBtnTeam.type = "button";
+                pngBtnTeam.className = "action-btn";
+                pngBtnTeam.style.background = "#0f766e";
+                pngBtnTeam.style.marginTop = "12px";
+                pngBtnTeam.textContent = "🖼️ Save Team Certificate PNG / حفظ شهادة الفريق كصورة";
+                pngBtnTeam.onclick = function() {
+                    downloadCertificatePng(
+                        myTeamTitle,
+                        "Live Zoom 2-Team Mode • Level: " + lvlNameTeam.toUpperCase(),
+                        t1Name + ": " + s1 + " pts  |  " + t2Name + ": " + s2 + " pts",
+                        teamEarnedBadges
+                    );
+                };
+                finTeamEl.appendChild(pngBtnTeam);
 
                 // Match Review & Question Breakdown for Students
                 if (historyList.length > 0) {
@@ -4107,7 +4445,7 @@
             if (playerLatestQuestion && playerLatestQuestion.qAr) speakArabic(playerLatestQuestion.qAr);
         } else if (action === "player-play-husary") {
             if (currentPlayerHusaryCode) {
-                playHusaryAyah(currentPlayerHusaryCode, playerLatestQuestion ? playerLatestQuestion.qAr : "");
+                playHusaryAyah(currentPlayerHusaryCode, playerLatestQuestion ? playerLatestQuestion.qAr : "", true);
             }
         } else if (action === "player-speak-option") {
             var pOptIdx = parseInt(target.getAttribute("data-index"), 10);
@@ -4143,7 +4481,7 @@
         } else if (action === "host-play-husary") {
             if (currentHostHusaryCode) {
                 var qObj = activePath[currentQuestion];
-                playHusaryAyah(currentHostHusaryCode, qObj ? qObj.qAr : "");
+                playHusaryAyah(currentHostHusaryCode, qObj ? qObj.qAr : "", true);
             }
         } else if (action === "stop-husary") {
             stopHusaryAudio();
@@ -4170,10 +4508,42 @@
         } else if (action === "speak-lab-sample") {
             if (currentLabSample) {
                 if (currentLabSample.husaryCode) {
-                    playHusaryAyah(currentLabSample.husaryCode, currentLabSample.tts);
+                    playHusaryAyah(currentLabSample.husaryCode, currentLabSample.tts, false);
                 } else {
                     speakArabic(currentLabSample.tts);
                 }
+            }
+        } else if (action === "show-makhraj") {
+            var zoneKey = target.getAttribute("data-zone");
+            var zData = makharijZones[zoneKey];
+            if (zData) {
+                document.querySelectorAll(".makhraj-zone-btn").forEach(function(b) {
+                    b.classList.toggle("active-zone", b.getAttribute("data-zone") === zoneKey);
+                });
+                document.getElementById("makhraj-letters").textContent = zData.letters;
+                document.getElementById("makhraj-desc").textContent = zData.desc;
+                speakArabic(zData.tts);
+            }
+        } else if (action === "player-use-5050") {
+            if (playerRole !== "team" || !playerRoomRef || !playerLatestQuestion || playerHasAnsweredCurrent) return;
+            if (typeof playerLatestQuestion.correct !== "number") return;
+            var pOptBtns = document.querySelectorAll("#player-options .opt-btn");
+            var pWrongIndices = [];
+            for (var pi = 0; pi < pOptBtns.length; pi++) {
+                if (pi !== playerLatestQuestion.correct && !pOptBtns[pi].disabled) pWrongIndices.push(pi);
+            }
+            if (pWrongIndices.length >= 2) {
+                shuffleArray(pWrongIndices);
+                var pHide = pWrongIndices.slice(0, 2);
+                for (var ph = 0; ph < pHide.length; ph++) {
+                    pOptBtns[pHide[ph]].disabled = true;
+                    pOptBtns[pHide[ph]].style.opacity = "0.35";
+                    pOptBtns[pHide[ph]].style.textDecoration = "line-through";
+                }
+                playerRoomRef.child("lifelines/team" + playerTeamNumber + "/fiftyFifty").set(false);
+                target.disabled = true;
+                target.textContent = "🎯 50/50 Used";
+                playSound('tick');
             }
         } else if (action === "use-5050") {
             if (selectedPlayMode !== "local" || !lifelines[activeTeam].fiftyFifty) return;
@@ -4319,6 +4689,8 @@
             window.print();
         } else if (action === "export-match-report") {
             exportMatchReport();
+        } else if (action === "download-certificate-png") {
+            triggerHostCertificateDownload();
         } else if (action === "save-firebase-config") {
             var rawCfg = document.getElementById("set-firebase-config").value.trim();
             try {
@@ -4550,7 +4922,9 @@
 
     function handleTimeout() {
         var qData = activePath[currentQuestion];
-        var buttons = document.querySelectorAll("#options .opt-btn");
+        var buttons = (qData.type === "spot-word")
+            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
+            : document.querySelectorAll("#options .opt-btn");
         var feedback = document.getElementById("feedback");
         var activeTeamName = (activeTeam === 1) ? team1Name : team2Name;
         playSound('wrong');
@@ -4575,6 +4949,7 @@
 
     function loadQuestion() {
         clearInterval(timerInterval);
+        husaryPlayCountThisRound = 0;
         stopHusaryAudio();
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         isTransferPhase = false;
@@ -4614,6 +4989,7 @@
             currentHostHusaryCode = qData.husaryCode;
             document.getElementById("host-husary-ref").textContent = qData.husaryLabel || "Qur'anic Recitation by Shaykh Al-Husary";
             hostHusaryCard.classList.add("visible");
+            refreshHusaryReplayButtons();
         } else {
             currentHostHusaryCode = null;
             hostHusaryCard.classList.remove("visible");
@@ -4628,6 +5004,8 @@
             ? "⚔️ Sudden-Death Tie-Breaker Round / جولة كسر التعادل"
             : ("Question " + (currentQuestion + 1) + " of " + activePath.length + " / سؤال " + (currentQuestion + 1) + " من " + activePath.length);
         
+        var isSpotQuestion = (qData.type === "spot-word");
+        var hostSpotBox = document.getElementById("host-ayah-spot-box");
         var optContainer = document.getElementById("options");
         optContainer.innerHTML = "";
         var feedback = document.getElementById("feedback");
@@ -4635,43 +5013,66 @@
         document.getElementById("next-btn").style.display = "none";
         document.getElementById("transfer-btn").style.display = "none";
         document.getElementById("reveal-btn").style.display = "none";
-        
-        for (var i = 0; i < qData.options.length; i++) {
-            var opt = qData.options[i];
-            var rowDiv = document.createElement("div");
-            rowDiv.className = "opt-row";
 
-            var btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "opt-btn";
-            btn.setAttribute("data-action", "check-answer");
-            btn.setAttribute("data-index", i);
-            if (selectedPlayMode !== "local") btn.disabled = true;
+        if (isSpotQuestion && hostSpotBox) {
+            optContainer.style.display = "none";
+            hostSpotBox.style.display = "block";
+            hostSpotBox.innerHTML = "";
+            for (var si = 0; si < qData.options.length; si++) {
+                var sOpt = qData.options[si];
+                var wordBtn = document.createElement("button");
+                wordBtn.type = "button";
+                wordBtn.className = "ayah-word-btn";
+                wordBtn.setAttribute("data-action", "check-answer");
+                wordBtn.setAttribute("data-index", si);
+                wordBtn.textContent = sOpt.ar || sOpt.en;
+                if (selectedPlayMode !== "local") wordBtn.disabled = true;
+                hostSpotBox.appendChild(wordBtn);
+            }
+        } else {
+            if (hostSpotBox) {
+                hostSpotBox.style.display = "none";
+                hostSpotBox.innerHTML = "";
+            }
+            optContainer.style.display = "flex";
+            for (var i = 0; i < qData.options.length; i++) {
+                var opt = qData.options[i];
+                var rowDiv = document.createElement("div");
+                rowDiv.className = "opt-row";
 
-            var spanEn = document.createElement("span");
-            spanEn.className = "opt-en";
-            spanEn.textContent = opt.en;
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "opt-btn";
+                btn.setAttribute("data-action", "check-answer");
+                btn.setAttribute("data-index", i);
+                if (selectedPlayMode !== "local") btn.disabled = true;
 
-            var spanAr = document.createElement("span");
-            spanAr.className = "opt-ar";
-            spanAr.setAttribute("dir", "rtl");
-            spanAr.textContent = opt.ar;
+                var spanEn = document.createElement("span");
+                spanEn.className = "opt-en";
+                spanEn.textContent = opt.en;
 
-            btn.appendChild(spanEn);
-            btn.appendChild(spanAr);
+                var spanAr = document.createElement("span");
+                spanAr.className = "opt-ar";
+                spanAr.setAttribute("dir", "rtl");
+                spanAr.textContent = opt.ar;
 
-            var audioBtn = document.createElement("button");
-            audioBtn.type = "button";
-            audioBtn.className = "opt-audio-btn";
-            audioBtn.setAttribute("data-action", "speak-option");
-            audioBtn.setAttribute("data-index", i);
-            audioBtn.title = "Listen to Arabic option";
-            audioBtn.textContent = "🔊";
+                btn.appendChild(spanEn);
+                btn.appendChild(spanAr);
 
-            rowDiv.appendChild(btn);
-            rowDiv.appendChild(audioBtn);
-            optContainer.appendChild(rowDiv);
+                var audioBtn = document.createElement("button");
+                audioBtn.type = "button";
+                audioBtn.className = "opt-audio-btn";
+                audioBtn.setAttribute("data-action", "speak-option");
+                audioBtn.setAttribute("data-index", i);
+                audioBtn.title = "Listen to Arabic option";
+                audioBtn.textContent = "🔊";
+
+                rowDiv.appendChild(btn);
+                rowDiv.appendChild(audioBtn);
+                optContainer.appendChild(rowDiv);
+            }
         }
+        preloadNextHusaryAyah();
         startTimer();
     }
 
@@ -4792,9 +5193,17 @@
     }
 
     function highlightCorrectAnswer(qData, buttons) {
-        buttons[qData.correct].style.background = "#d4edda"; 
-        buttons[qData.correct].style.borderColor = "#28a745";
-        buttons[qData.correct].style.fontWeight = "bold";
+        var targetBtns = (buttons && buttons.length > 0)
+            ? buttons
+            : ((qData.type === "spot-word")
+                ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
+                : document.querySelectorAll("#options .opt-btn"));
+        if (targetBtns[qData.correct]) {
+            targetBtns[qData.correct].style.background = "#d4edda"; 
+            targetBtns[qData.correct].style.borderColor = "#28a745";
+            targetBtns[qData.correct].style.fontWeight = "bold";
+            if (qData.type === "spot-word") targetBtns[qData.correct].classList.add("spot-correct");
+        }
     }
 
     function checkMatchIsTied() {
@@ -4937,6 +5346,95 @@
         a.download = "tajweed_match_report.txt";
         a.click();
         URL.revokeObjectURL(url);
+    }
+
+    function downloadCertificatePng(recipientName, subtitleText, scoreText, badgesArr) {
+        var canvas = document.createElement("canvas");
+        canvas.width = 1200;
+        canvas.height = 850;
+        var ctx = canvas.getContext("2d");
+
+        // Warm Cream Parchment Background
+        ctx.fillStyle = "#fffdf7";
+        ctx.fillRect(0, 0, 1200, 850);
+
+        // Outer Emerald & Inner Gold Ornamental Frames
+        ctx.strokeStyle = "#1b4332";
+        ctx.lineWidth = 18;
+        ctx.strokeRect(30, 30, 1140, 790);
+
+        ctx.strokeStyle = "#d97706";
+        ctx.lineWidth = 5;
+        ctx.strokeRect(54, 54, 1092, 742);
+
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#1b4332";
+        ctx.font = "bold 44px Georgia, serif";
+        ctx.fillText("TAJWEED HALAQAH CHALLENGE", 600, 145);
+
+        ctx.fillStyle = "#b45309";
+        ctx.font = "bold 28px Georgia, serif";
+        ctx.fillText("Certificate of Achievement  •  شهادة تقدير وإتقان", 600, 198);
+
+        ctx.fillStyle = "#475569";
+        ctx.font = "24px sans-serif";
+        ctx.fillText("This certificate is proudly awarded to", 600, 272);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 54px Georgia, serif";
+        ctx.fillText(recipientName || "Halaqah Participant", 600, 352);
+
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(260, 380);
+        ctx.lineTo(940, 380);
+        ctx.stroke();
+
+        ctx.fillStyle = "#1e293b";
+        ctx.font = "25px sans-serif";
+        ctx.fillText(subtitleText || "", 600, 435);
+
+        ctx.fillStyle = "#15803d";
+        ctx.font = "bold 32px sans-serif";
+        ctx.fillText(scoreText || "", 600, 495);
+
+        if (Array.isArray(badgesArr) && badgesArr.length > 0) {
+            ctx.fillStyle = "#92400e";
+            ctx.font = "bold 22px sans-serif";
+            var badgeLine = badgesArr.slice(0, 5).map(function(b) { return b.icon + " " + b.titleEn; }).join("   •   ");
+            ctx.fillText("Mastery Badges: " + badgeLine, 600, 575);
+        }
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = "20px sans-serif";
+        ctx.fillText("Issued on " + new Date().toLocaleDateString() + "  •  Tajweed Halaqah Edition", 600, 725);
+
+        var safeFile = (recipientName || "certificate").replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        var link = document.createElement("a");
+        link.download = "tajweed-certificate-" + safeFile + ".png";
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+    }
+
+    function triggerHostCertificateDownload() {
+        var recipient = "";
+        var sub = "Level: " + currentPathName.toUpperCase();
+        var scoreLine = "";
+        if (selectedPlayMode === "individual") {
+            var ranked = Object.keys(indivPlayersMap).map(function(id) { return indivPlayersMap[id]; })
+                .sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
+            recipient = ranked.length > 0 ? ranked[0].name : "Halaqah Champion";
+            scoreLine = ranked.length > 0 ? ("Champion Score: " + (ranked[0].score || 0) + " pts") : "Challenge Completed";
+        } else {
+            if (score1 > score2) recipient = team1Name;
+            else if (score2 > score1) recipient = team2Name;
+            else recipient = team1Name + " & " + team2Name;
+            scoreLine = team1Name + ": " + score1 + " pts  |  " + team2Name + ": " + score2 + " pts";
+        }
+        var unlockedMap = getUnlockedBadgesMap();
+        var earnedBadges = MASTERY_BADGES.filter(function(b) { return !!unlockedMap[b.id]; });
+        downloadCertificatePng(recipient, sub, scoreLine, earnedBadges);
     }
 
 
