@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v6</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v8.1</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -330,6 +330,7 @@
         <div style="text-align: right;">
             <button type="button" class="action-btn" data-action="close-rules" style="width: auto; padding: 6px 20px; margin-top: 0;">Got it / فهمت</button>
         </div>
+    </div>
 
     <!-- Mastery Badges Modal -->
     <div id="badges-modal" class="modal-box">
@@ -342,7 +343,6 @@
         </div>
         <p style="font-size:0.86em; color:#475569; margin:0 0 10px 0;">Earn badges across matches by building streaks, mastering levels, and scoring high!</p>
         <div id="badges-grid-container" class="badges-grid"></div>
-    </div>
     </div>
 
     <!-- Game View (Host + Player Views) -->
@@ -963,7 +963,16 @@
             return false;
         }
         try {
-            if (!firebase.apps.length) {
+            if (firebase.apps.length) {
+                var existingApp = firebase.app();
+                if (existingApp && existingApp.options && existingApp.options.databaseURL !== cfg.databaseURL) {
+                    existingApp.delete().then(function() {
+                        initFirebaseFromConfig(cfg);
+                        updateFirebaseStatusBadges();
+                    });
+                    return true;
+                }
+            } else {
                 firebase.initializeApp(cfg);
             }
             firebaseDb = firebase.database();
@@ -4813,6 +4822,12 @@
 
     function restartGame() {
         clearInterval(timerInterval);
+        if (liveRoomRef) {
+            try {
+                liveRoomRef.onDisconnect().cancel();
+                liveRoomRef.remove();
+            } catch (e) {}
+        }
         cleanupFirebaseListeners();
         liveRoomCode = null;
         playerRoomCode = null;
