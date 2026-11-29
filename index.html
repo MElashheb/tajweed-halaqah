@@ -3525,29 +3525,194 @@
 
                 finWaitEl.appendChild(lbCard);
             } else {
-                var waitHeading2 = waitBox.querySelector("h3");
-                if (waitHeading2) waitHeading2.style.display = "block";
-                waitBox.style.background = "#f8fafc";
-                waitBox.style.border = "2px dashed #cbd5e1";
-                waitBox.style.padding = "30px 15px";
+                var t1Name = room.team1Name || "Team 1";
+                var t2Name = room.team2Name || "Team 2";
+                var s1 = room.score1 || 0;
+                var s2 = room.score2 || 0;
+                var mStreak1 = room.maxStreak1 || 0;
+                var mStreak2 = room.maxStreak2 || 0;
+                var lvlNameTeam = room.levelName || "easy";
+                var myTeamScore = (playerTeamNumber === 1) ? s1 : s2;
+                var myTeamStreak = (playerTeamNumber === 1) ? mStreak1 : mStreak2;
+                var myTeamTitle = (playerTeamNumber === 1) ? t1Name : t2Name;
+                var historyList = Array.isArray(room.matchHistory)
+                    ? room.matchHistory
+                    : (room.matchHistory && typeof room.matchHistory === "object" ? Object.values(room.matchHistory) : []);
+
+                var teamEarnedBadges = computeTeamBadges(myTeamScore, myTeamStreak, lvlNameTeam, historyList, true);
+
                 var finTeamEl = document.getElementById("player-waiting-msg");
                 finTeamEl.innerHTML = "";
-                var finTeamTitle = document.createElement("strong");
-                finTeamTitle.style.fontSize = "1.3em";
-                finTeamTitle.style.color = "#1b4332";
-                finTeamTitle.textContent = "🏆 Match Completed! / انتهى التحدي";
-                finTeamEl.appendChild(finTeamTitle);
-                finTeamEl.appendChild(document.createElement("br"));
-                finTeamEl.appendChild(document.createElement("br"));
-                finTeamEl.appendChild(document.createTextNode((room.team1Name || "Team 1") + ": "));
-                var t1ScoreStrong = document.createElement("strong");
-                t1ScoreStrong.textContent = (room.score1 || 0) + " pts";
-                finTeamEl.appendChild(t1ScoreStrong);
-                finTeamEl.appendChild(document.createElement("br"));
-                finTeamEl.appendChild(document.createTextNode((room.team2Name || "Team 2") + ": "));
-                var t2ScoreStrong = document.createElement("strong");
-                t2ScoreStrong.textContent = (room.score2 || 0) + " pts";
-                finTeamEl.appendChild(t2ScoreStrong);
+
+                // Top Header: Challenge Completed! / انتهى التحدي 🏆
+                var topTitleTeam = document.createElement("div");
+                topTitleTeam.style.fontWeight = "bold";
+                topTitleTeam.style.fontSize = "1.15em";
+                topTitleTeam.style.color = "#1b4332";
+                topTitleTeam.style.marginBottom = "6px";
+                topTitleTeam.textContent = "Challenge Completed! / انتهى التحدي 🏆";
+                finTeamEl.appendChild(topTitleTeam);
+
+                // Winner / Draw Banner
+                var winnerTeamEl = document.createElement("div");
+                winnerTeamEl.className = "summary-score";
+                winnerTeamEl.style.fontSize = "1.9em";
+                winnerTeamEl.style.margin = "6px 0";
+                if (s1 > s2) {
+                    winnerTeamEl.textContent = "🏆 " + t1Name + " Wins!";
+                } else if (s2 > s1) {
+                    winnerTeamEl.textContent = "🏆 " + t2Name + " Wins!";
+                } else {
+                    winnerTeamEl.textContent = "🤝 Draw Game! / تعادل رائع!";
+                }
+                finTeamEl.appendChild(winnerTeamEl);
+
+                // Score Breakdown Line
+                var scoreSubLine = document.createElement("div");
+                scoreSubLine.style.color = "#475569";
+                scoreSubLine.style.fontSize = "1.05em";
+                scoreSubLine.style.margin = "8px 0 4px 0";
+                scoreSubLine.textContent = t1Name + ": " + s1 + " pts  |  " + t2Name + ": " + s2 + " pts";
+                finTeamEl.appendChild(scoreSubLine);
+
+                // Best Streaks & Level Meta Line
+                var metaTeamLine = document.createElement("div");
+                metaTeamLine.style.color = "#64748b";
+                metaTeamLine.style.fontSize = "0.88em";
+                metaTeamLine.style.marginBottom = "14px";
+                metaTeamLine.textContent = "Best Streaks: " + t1Name + " (🔥 " + mStreak1 + ") • " + t2Name + " (🔥 " + mStreak2 + ") • Level: " + lvlNameTeam.toUpperCase();
+                finTeamEl.appendChild(metaTeamLine);
+
+                // Mastery Badges Earned Banner (Yellow Card)
+                if (teamEarnedBadges.length > 0) {
+                    var badgeBannerTeam = document.createElement("div");
+                    badgeBannerTeam.className = "new-badges-banner";
+
+                    var badgeH4Team = document.createElement("h4");
+                    badgeH4Team.textContent = "🎉 Mastery Badges Earned (" + myTeamTitle + ") / أوسمة مكتسبة في هذه الجولة!";
+                    badgeBannerTeam.appendChild(badgeH4Team);
+
+                    var pillRowTeam = document.createElement("div");
+                    pillRowTeam.className = "unlocked-pill-row";
+                    teamEarnedBadges.forEach(function(b) {
+                        var pill = document.createElement("span");
+                        pill.className = "unlocked-pill";
+                        pill.textContent = b.icon + " " + b.titleEn + " (" + b.titleAr + ")";
+                        pillRowTeam.appendChild(pill);
+                    });
+                    badgeBannerTeam.appendChild(pillRowTeam);
+                    finTeamEl.appendChild(badgeBannerTeam);
+                }
+
+                // Team Standings Comparison Card
+                var teamCard = document.createElement("div");
+                teamCard.style.margin = "16px 0 6px 0";
+                teamCard.style.background = "#f0fdf4";
+                teamCard.style.border = "2px solid #86efac";
+                teamCard.style.borderRadius = "10px";
+                teamCard.style.padding = "15px";
+                teamCard.style.textAlign = "left";
+
+                var teamCardTitle = document.createElement("h3");
+                teamCardTitle.style.marginTop = "0";
+                teamCardTitle.style.marginBottom = "10px";
+                teamCardTitle.style.color = "#1b4332";
+                teamCardTitle.style.fontSize = "1.05em";
+                teamCardTitle.textContent = "🏅 Final Team Standings / النتيجة النهائية للفرق";
+                teamCard.appendChild(teamCardTitle);
+
+                var teamsStandings = [
+                    { num: 1, name: t1Name, score: s1, streak: mStreak1 },
+                    { num: 2, name: t2Name, score: s2, streak: mStreak2 }
+                ].sort(function(a, b) { return b.score - a.score; });
+
+                teamsStandings.forEach(function(tm, idx) {
+                    var row = document.createElement("div");
+                    row.className = "indiv-podium-row";
+                    row.style.borderBottomColor = "#bbf7d0";
+                    if (tm.num === playerTeamNumber) {
+                        row.style.background = "#dcfce7";
+                        row.style.borderRadius = "6px";
+                    }
+
+                    var leftSpan = document.createElement("span");
+                    var rankStrong = document.createElement("strong");
+                    rankStrong.textContent = "#" + (idx + 1);
+                    leftSpan.appendChild(rankStrong);
+                    leftSpan.appendChild(document.createTextNode(" " + tm.name + (tm.num === playerTeamNumber ? " (Your Team)" : "") + " (Max Streak: 🔥 " + tm.streak + ")"));
+
+                    var rightStrong = document.createElement("strong");
+                    rightStrong.textContent = tm.score + " pts";
+
+                    row.appendChild(leftSpan);
+                    row.appendChild(rightStrong);
+                    teamCard.appendChild(row);
+                });
+
+                finTeamEl.appendChild(teamCard);
+
+                // Match Review & Question Breakdown for Students
+                if (historyList.length > 0) {
+                    var reviewBox = document.createElement("div");
+                    reviewBox.style.margin = "16px 0 6px 0";
+                    reviewBox.style.background = "#f8fafc";
+                    reviewBox.style.border = "1px solid #cbd5e1";
+                    reviewBox.style.borderRadius = "10px";
+                    reviewBox.style.padding = "15px";
+                    reviewBox.style.textAlign = "left";
+
+                    var revTitle = document.createElement("h3");
+                    revTitle.style.marginTop = "0";
+                    revTitle.style.marginBottom = "10px";
+                    revTitle.style.color = "#1b4332";
+                    revTitle.style.fontSize = "1.05em";
+                    revTitle.textContent = "📋 Match Review & Summary / مراجعة أسئلة المباراة";
+                    reviewBox.appendChild(revTitle);
+
+                    historyList.forEach(function(item, idx) {
+                        var rDiv = document.createElement("div");
+                        rDiv.className = "review-item";
+
+                        var topLine = document.createElement("div");
+                        topLine.style.display = "flex";
+                        topLine.style.justifyContent = "space-between";
+                        topLine.style.alignItems = "center";
+                        topLine.style.flexWrap = "wrap";
+                        topLine.style.gap = "4px";
+                        topLine.style.marginBottom = "4px";
+
+                        var tSpan = document.createElement("strong");
+                        tSpan.style.fontSize = "0.88em";
+                        tSpan.style.color = "#1e293b";
+                        tSpan.textContent = (item.isTieBreaker ? "⚔️ Tie-Breaker" : ("Q" + (idx + 1))) + ". [" + item.topic + "]";
+
+                        var bSpan = document.createElement("span");
+                        bSpan.className = item.wasCorrect ? "badge-correct" : "badge-missed";
+                        bSpan.textContent = item.outcomeLabel;
+
+                        topLine.appendChild(tSpan);
+                        topLine.appendChild(bSpan);
+
+                        var qTxt = document.createElement("div");
+                        qTxt.style.fontSize = "0.86em";
+                        qTxt.style.color = "#334155";
+                        qTxt.textContent = item.qEn + " (" + item.qAr + ")";
+
+                        var aTxt = document.createElement("div");
+                        aTxt.style.fontSize = "0.85em";
+                        aTxt.style.color = "#0f766e";
+                        aTxt.style.fontWeight = "bold";
+                        aTxt.style.marginTop = "3px";
+                        aTxt.textContent = "✔ Correct: " + item.correctEn + " — " + item.correctAr;
+
+                        rDiv.appendChild(topLine);
+                        rDiv.appendChild(qTxt);
+                        rDiv.appendChild(aTxt);
+                        reviewBox.appendChild(rDiv);
+                    });
+
+                    finTeamEl.appendChild(reviewBox);
+                }
             }
         }
     }
@@ -4798,6 +4963,38 @@
         });
     }
 
+    function computeTeamBadges(teamScore, teamMaxStreak, levelName, historyArr, persistToLocal) {
+        var unlocked = getUnlockedBadgesMap();
+        var earned = [];
+        function addBadge(id) {
+            var b = MASTERY_BADGES.find(function(item) { return item.id === id; });
+            if (!b) return;
+            earned.push(b);
+            if (persistToLocal && !unlocked[id]) {
+                unlocked[id] = Date.now();
+            }
+        }
+        addBadge("first_step");
+        if ((teamMaxStreak || 0) >= 3) addBadge("streak_3");
+        if ((teamMaxStreak || 0) >= 5) addBadge("streak_5");
+        if ((teamScore || 0) >= 15) addBadge("high_scorer");
+
+        if (Array.isArray(historyArr) && historyArr.length > 0) {
+            var correctCount = historyArr.filter(function(item) { return item && item.wasCorrect; }).length;
+            var pct = (correctCount / historyArr.length) * 100;
+            if (pct >= 90) addBadge("sharpshooter");
+        }
+
+        if (levelName === "easy") addBadge("core_master");
+        if (levelName === "advanced") addBadge("adv_master");
+        if (levelName === "expert") addBadge("expert_master");
+
+        if (persistToLocal) {
+            saveUnlockedBadgesMap(unlocked);
+        }
+        return earned;
+    }
+
     function computeIndividualStudentBadges(studentObj, levelName, totalQCount, persistToLocal) {
         var unlocked = getUnlockedBadgesMap();
         var earned = [];
@@ -4961,6 +5158,9 @@
                 totalQuestions: activePath.length,
                 score1: score1,
                 score2: score2,
+                maxStreak1: maxStreak1,
+                maxStreak2: maxStreak2,
+                matchHistory: matchHistory,
                 students: indivPlayersMap
             });
             // Remove finished room from Firebase 60 seconds after students view final scores
