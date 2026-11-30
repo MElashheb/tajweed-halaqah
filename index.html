@@ -40,20 +40,7 @@
         #admin-email-input, #admin-pass-input { width: 80%; max-width: 320px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1em; margin-bottom: 10px; display: block; margin-left: auto; margin-right: auto; text-align: center; font-family: inherit; }
         #pass-error-msg { color: #dc3545; font-size: 0.9em; font-weight: bold; margin-bottom: 10px; display: none; }
 
-        /* Interactive Tajweed Lab */
-        .lab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 15px; }
-        @media (max-width: 640px) { .lab-grid { grid-template-columns: 1fr; } }
-        .lab-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; }
-        .madd-beat-row { display: flex; gap: 8px; justify-content: center; margin: 12px 0; }
-        .madd-dot { width: 32px; height: 32px; border-radius: 50%; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-weight: bold; transition: 0.15s; }
-        .madd-dot.lit { background: #0f766e; color: #fff; transform: scale(1.15); box-shadow: 0 0 10px rgba(15,118,110,0.5); }
-        .tajweed-sample { font-family: 'Amiri', 'Scheherazade New', serif; font-size: 1.6em; direction: rtl; text-align: center; background: #f0fdf4; padding: 8px; border-radius: 6px; margin-top: 8px; }
-        .hl-qalqalah { color: #dc2626; font-weight: bold; }
-        .hl-ghunnah { color: #16a34a; font-weight: bold; }
-        .hl-ikhfa { color: #d97706; font-weight: bold; }
-        .hl-madd { color: #2563eb; font-weight: bold; }
-
-        /* Game Scoreboard & Lifelines */
+         /* Game Scoreboard & Lifelines */
         .teams-score-board { display: none; gap: 10px; align-items: center; font-size: 0.9em; font-weight: bold; margin-bottom: 10px; flex-wrap: wrap; }
         .team-box { padding: 8px 14px; border-radius: 12px; border: 2px solid transparent; transition: 0.2s; }
         .team1-box { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
@@ -294,7 +281,6 @@
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             <button type="button" class="nav-btn join-btn" id="btn-join-room-nav" data-action="open-player-join" title="Join a Live Zoom/Phone Room">📱 Join Room / انضم لغرفة</button>
             <button type="button" class="nav-btn" id="btn-mute-sfx" data-action="toggle-mute" title="Toggle Sound Effects">🔊 SFX On</button>
-            <button type="button" class="nav-btn lab-btn" data-action="open-lab" title="Interactive Tajweed & Madd Lab">🕌 Tajweed Lab</button>
             <button type="button" class="nav-btn badge-nav-btn" id="btn-open-badges" data-action="open-badges" title="View Mastery Badges">🏅 Badges (<span id="nav-badge-count">0</span>/14)</button>
             <button type="button" class="nav-btn" data-action="open-rules" title="How to Play">📖 Rules</button>
             <button type="button" class="nav-btn" data-action="toggle-fullscreen" title="Toggle Fullscreen">⛶ Fullscreen</button>
@@ -317,68 +303,7 @@
         </div>
     </div>
 
-    <!-- Interactive Tajweed & Madd Lab -->
-    <div id="tajweed-lab-modal" class="modal-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <h3 style="margin:0;">🕌 Interactive Tajweed & Madd Lab / مختبر التجويد التفاعلي</h3>
-            <button type="button" class="nav-btn" data-action="close-lab">✖ Close / إغلاق</button>
-        </div>
-        <div class="lab-grid">
-            <div class="lab-card">
-                <strong style="color:#1b4332;">⏱️ Harakat (Madd) Beat Metronome / ميزان الحركات</strong>
-                <p style="font-size:0.85em; color:#475569; margin:6px 0;">Select a Madd length to hear and visualize the exact vowel beat timing:</p>
-                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
-                    <button type="button" class="nav-btn" data-action="play-madd-beats" data-beats="2">2 Harakat (Tabii)</button>
-                    <button type="button" class="nav-btn" data-action="play-madd-beats" data-beats="4">4 Harakat (Muttasil)</button>
-                    <button type="button" class="nav-btn" data-action="play-madd-beats" data-beats="5">5 Harakat (Muttasil)</button>
-                    <button type="button" class="nav-btn" data-action="play-madd-beats" data-beats="6">6 Harakat (Lazim)</button>
-                </div>
-                <div class="madd-beat-row" id="madd-dots-container">
-                    <div class="madd-dot">1</div>
-                    <div class="madd-dot">2</div>
-                    <div class="madd-dot">3</div>
-                    <div class="madd-dot">4</div>
-                    <div class="madd-dot">5</div>
-                    <div class="madd-dot">6</div>
-                </div>
-                <div id="madd-lab-status" style="font-size:0.85em; text-align:center; color:#0f766e; font-weight:bold;">Click a button above to practice Madd timing</div>
-            </div>
-
-            <div class="lab-card">
-                <strong style="color:#1b4332;">🎧 Al-Husary Color-Coded Rule Examples / تلاوة الحصري</strong>
-                <p style="font-size:0.85em; color:#475569; margin:6px 0;">Click a rule to inspect & listen to Shaykh Mahmoud Khalil Al-Husary:</p>
-                <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                    <button type="button" class="nav-btn" data-action="show-tajweed-rule" data-rule="qalqalah">Qalqalah (قطب جد)</button>
-                    <button type="button" class="nav-btn" data-action="show-tajweed-rule" data-rule="ghunnah">Ghunnah (نّ / مّ)</button>
-                    <button type="button" class="nav-btn" data-action="show-tajweed-rule" data-rule="ikhfa">Ikhfa' (إخفاء)</button>
-                    <button type="button" class="nav-btn" data-action="show-tajweed-rule" data-rule="madd">Madd Lazim (مد لازم)</button>
-                </div>
-                <div id="tajweed-rule-display" class="tajweed-sample">
-                    قُلْ هُوَ اللَّهُ أَحَ<span class="hl-qalqalah">دْ</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px;">
-                    <span id="tajweed-rule-note" style="font-size:0.82em; color:#334155;">Qalqalah Kubra on paused Dal (دْ) — Surah Al-Ikhlas 112:1</span>
-                    <button type="button" class="husary-btn" id="lab-speak-btn" data-action="speak-lab-sample">🎧 Play Al-Husary</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="lab-card" style="margin-top:12px;">
-            <strong style="color:#1b4332;">🗣️ Makharij Al-Huruf (5 Main Articulation Zones) / مخارج الحروف الرئيسية</strong>
-            <p style="font-size:0.85em; color:#475569; margin:6px 0;">Click an articulation zone to inspect its letters and hear their pronunciation:</p>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">
-                <button type="button" class="nav-btn makhraj-zone-btn active-zone" data-action="show-makhraj" data-zone="jawf">1. Al-Jawf (الجوف)</button>
-                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="halq">2. Al-Halq (الحلق)</button>
-                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="lisan">3. Al-Lisan (اللسان)</button>
-                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="shafatayn">4. Ash-Shafatayn (الشفتان)</button>
-                <button type="button" class="nav-btn makhraj-zone-btn" data-action="show-makhraj" data-zone="khayshum">5. Al-Khayshum (الخيشوم)</button>
-            </div>
-            <div id="makhraj-display-box" style="background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:12px; text-align:center;">
-                <div id="makhraj-letters" style="font-family:'Amiri',serif; font-size:1.7em; color:#1b4332; font-weight:bold;" dir="rtl">ا ، و ، ي (حروف المد الثلاثة)</div>
-                <div id="makhraj-desc" style="font-size:0.85em; color:#334155; margin-top:4px;">Al-Jawf (Oral & Throat Cavity): Produces the 3 elongated Madd letters.</div>
-            </div>
-        </div>
-    </div>
+   
 
     <!-- Student Rules Modal -->
     <div id="rules-modal" class="modal-box">
@@ -573,7 +498,7 @@
             
             <div class="input-group">
                 <label for="join-room-code-input">4-Digit Room Code / رمز الغرفة:</label>
-                <input type="text" id="join-room-code-input" maxlength="4" placeholder="e.g., 4821" style="text-align:center; font-size:1.4em; font-weight:bold; letter-spacing:4px;">
+                <input type="text" id="join-room-code-input" maxlength="4" placeholder="e.g., 9632" style="text-align:center; font-size:1.4em; font-weight:bold; letter-spacing:4px;">
             </div>
 
             <div class="input-group" id="join-team-group">
@@ -3117,6 +3042,11 @@
         document.getElementById("t1-box").style.display = isIndiv ? "none" : "block";
         document.getElementById("t2-box").style.display = isIndiv ? "none" : "block";
         document.getElementById("indiv-stats-box").style.display = isIndiv ? "block" : "none";
+        var liveLifelineEl = document.getElementById("host-live-lifeline-status");
+        if (liveLifelineEl) {
+            liveLifelineEl.textContent = "";
+            liveLifelineEl.style.display = "none";
+        }
 
         var roomPill = document.getElementById("host-room-pill");
         roomPill.style.display = "inline-block";
@@ -3510,6 +3440,19 @@
                 var existingStudent = (savedStudentId && roomVal.students && roomVal.students[savedStudentId])
                     ? roomVal.students[savedStudentId]
                     : null;
+
+                if (!existingStudent && enteredName && roomVal.students) {
+                    var normalizedEntered = enteredName.toLowerCase();
+                    var matchedKey = Object.keys(roomVal.students).find(function(k) {
+                        var st = roomVal.students[k];
+                        return st && st.name && st.name.trim().toLowerCase() === normalizedEntered;
+                    });
+                    if (matchedKey) {
+                        savedStudentId = matchedKey;
+                        existingStudent = roomVal.students[matchedKey];
+                        sessionStorage.setItem(storageKey, savedStudentId);
+                    }
+                }
 
                 if (existingStudent) {
                     playerRole = "individual";
@@ -4693,7 +4636,9 @@
             startTimer();
         } else if (action === "reveal-answer") {
             var qDataRev = activePath[currentQuestion];
-            var buttonsRev = document.querySelectorAll("#options .opt-btn");
+            var buttonsRev = (qDataRev && qDataRev.type === "spot-word")
+                ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
+                : document.querySelectorAll("#options .opt-btn");
             document.getElementById("transfer-btn").style.display = "none";
             document.getElementById("reveal-btn").style.display = "none";
             highlightCorrectAnswer(qDataRev, buttonsRev);
@@ -5783,6 +5728,12 @@
         liveRoomCode = null;
         playerRoomCode = null;
         roomLimitAudioReplays = false;
+        try { husaryPreloadAudio.src = ""; } catch (e) {}
+        var restartLifelineEl = document.getElementById("host-live-lifeline-status");
+        if (restartLifelineEl) {
+            restartLifelineEl.textContent = "";
+            restartLifelineEl.style.display = "none";
+        }
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         if (window.location.search) {
             try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
@@ -5841,11 +5792,11 @@
         
         if (isFirebaseReady && firebaseDb) {
             firebaseDb.ref("customQuestions/" + track).push(newQ);
+        } else {
+            var existing = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+            existing.push(newQ);
+            localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(existing));
         }
-
-        var existing = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
-        existing.push(newQ);
-        localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(existing));
 
         var enabled = getEnabledTopicsForLevel(track);
         if (enabled.indexOf(topic) === -1) {
@@ -5901,7 +5852,10 @@
         setTimeout(function() { alertBox.style.display = "none"; }, 3000);
     }
     window.addEventListener("beforeunload", function(e) {
-        if (liveRoomRef && document.getElementById("summary-container").style.display !== "block") {
+        var summaryVisible = document.getElementById("summary-container").style.display === "block";
+        var quizOrLobbyVisible = document.getElementById("quiz-container").style.display === "block" ||
+                                 document.getElementById("lobby-container").style.display === "block";
+        if (liveRoomRef && quizOrLobbyVisible && !summaryVisible) {
             e.preventDefault();
             e.returnValue = "A live Tajweed Halaqah room is currently active. Leaving will close the room for all students.";
             return e.returnValue;
