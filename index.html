@@ -264,11 +264,6 @@
             background: #f8d7da !important;
             border-color: #dc3545 !important;
         }
-        .makhraj-zone-btn.active-zone {
-            background: #1b4332 !important;
-            color: #ffffff !important;
-            border-color: #1b4332 !important;
-        }
     </style>
 </head>
 <body>
@@ -1107,7 +1102,7 @@
     }
 
     function setHusaryButtonsState(state) {
-        var btns = document.querySelectorAll('[data-action="host-play-husary"], [data-action="player-play-husary"], #lab-speak-btn');
+        var btns = document.querySelectorAll('[data-action="host-play-husary"], [data-action="player-play-husary"]');
         btns.forEach(function(btn) {
             if (!btn.getAttribute("data-orig-label")) {
                 btn.setAttribute("data-orig-label", btn.textContent);
@@ -1135,17 +1130,49 @@
         refreshHusaryReplayButtons();
     };
 
+    function getReplayStorageKey() {
+        if (playerRoomCode && playerCurrentQIndex >= 0) {
+            var who = (playerRole === "individual") ? (playerStudentId || "stu") : ("team" + playerTeamNumber);
+            return "tajweed_replay_" + playerRoomCode + "_" + who + "_q" + playerCurrentQIndex;
+        }
+        if (liveRoomCode) {
+            return "tajweed_replay_host_" + liveRoomCode + "_q" + currentQuestion;
+        }
+        return null;
+    }
+
+    function syncReplayCountFromStorage() {
+        var key = getReplayStorageKey();
+        if (!key) return;
+        try {
+            var saved = parseInt(sessionStorage.getItem(key) || "0", 10);
+            if (!isNaN(saved) && saved > husaryPlayCountThisRound) {
+                husaryPlayCountThisRound = saved;
+            }
+        } catch (e) {}
+    }
+
+    function persistReplayCountToStorage() {
+        var key = getReplayStorageKey();
+        if (!key) return;
+        try {
+            sessionStorage.setItem(key, String(husaryPlayCountThisRound));
+        } catch (e) {}
+    }
+
     function playHusaryAyah(surahAyahCode, fallbackArabicText, countTowardsLimit) {
         if (!surahAyahCode || surahAyahCode.length !== 6) {
             if (fallbackArabicText) speakArabic(fallbackArabicText);
             return;
         }
+        syncReplayCountFromStorage();
         if (countTowardsLimit && isAudioReplayLimitEnabled() && husaryPlayCountThisRound >= 2) {
             refreshHusaryReplayButtons();
             return;
         }
         if (countTowardsLimit) {
             husaryPlayCountThisRound++;
+            persistReplayCountToStorage();
         }
         stopHusaryAudio();
         if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -1172,63 +1199,6 @@
     var APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxU5whfGB2N5VeNsyJEhM1Ax_IhdDODHGLCkF6-urtpXk4BK5qaBbIUBqbsdQtC2my9xQ/exec";
     var isCssFullscreenActive = false;
     var isMuted = false;
-    var maddBeatTimer = null;
-
-    var tajweedLabSamples = {
-        qalqalah: {
-            html: 'قُلْ هُوَ اللَّهُ أَحَ<span class="hl-qalqalah">دْ</span>',
-            husaryCode: '112001',
-            tts: 'قُلْ هُوَ اللَّهُ أَحَدْ',
-            note: 'Qalqalah Kubra on paused Dal (دْ) — Surah Al-Ikhlas 112:1 (Al-Husary)'
-        },
-        ghunnah: {
-            html: 'قُلْ أَعُوذُ بِرَبِّ ال<span class="hl-ghunnah">نَّ</span>اسِ',
-            husaryCode: '114001',
-            tts: 'قُلْ أَعُوذُ بِرَبِّ النَّاسِ',
-            note: 'Complete Ghunnah (2 beats) on Noon Mushaddadah (نَّ) — Surah An-Nas 114:1 (Al-Husary)'
-        },
-        ikhfa: {
-            html: 'مِ<span class="hl-ikhfa">نْ شَ</span>رِّ مَا خَلَقَ',
-            husaryCode: '113002',
-            tts: 'مِنْ شَرِّ مَا خَلَقَ',
-            note: 'True Ikhfa\' on Noon Sakinah before Sheen (ش) — Surah Al-Falaq 113:2 (Al-Husary)'
-        },
-        madd: {
-            html: 'وَلَا الضَّ<span class="hl-madd">آ</span>لِّينَ',
-            husaryCode: '001007',
-            tts: 'وَلَا الضَّالِّينَ',
-            note: 'Madd Lazim Kalimi Muthaqal (6 beats) — Surah Al-Fatihah 1:7 (Al-Husary)'
-        }
-    };
-    var currentLabSample = tajweedLabSamples.qalqalah;
-
-    var makharijZones = {
-        jawf: {
-            letters: "ا ، و ، ي (حروف المد الثلاثة)",
-            desc: "1. Al-Jawf (Oral & Throat Cavity / الجوف): Produces the 3 elongated Madd letters.",
-            tts: "آ ، أو ، إي"
-        },
-        halq: {
-            letters: "ء هـ  |  ع ح  |  غ خ",
-            desc: "2. Al-Halq (Throat / الحلق): Deep throat (ء هـ), middle throat (ع ح), and closest throat (غ خ).",
-            tts: "أَ ، هَ ، عَ ، حَ ، غَ ، خَ"
-        },
-        lisan: {
-            letters: "ق ك | ج ش ي | ض | ل ن ر | ط د ت | ص ز س | ظ ذ ث",
-            desc: "3. Al-Lisan (Tongue / اللسان): 10 specific articulation points producing 18 Arabic letters.",
-            tts: "قَ ، كَ ، جَ ، شَ ، ضَ ، لَ ، نَ ، رَ"
-        },
-        shafatayn: {
-            letters: "ف ، ب ، م ، و (غير المدية)",
-            desc: "4. Ash-Shafatayn (Lips / الشفتان): Fa' from inner lower lip + upper incisors; Ba', Meem, and Waw from both lips.",
-            tts: "فَ ، بَ ، مَ ، وَ"
-        },
-        khayshum: {
-            letters: "نّ ، مّ (الغنة الكاملة)",
-            desc: "5. Al-Khayshum (Nasal Passage / الخيشوم): Produces the 2-beat nasal Ghunnah resonance.",
-            tts: "إِنَّ ، ثُمَّ"
-        }
-    };
 
     function speakArabic(text) {
         if (!('speechSynthesis' in window)) {
@@ -1343,11 +1313,6 @@
                 gainNode.gain.setValueAtTime(0.1, now);
                 gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
                 osc.start(now); osc.stop(now + 0.1);
-            } else if (type === 'beat') {
-                osc.frequency.setValueAtTime(523.25, now);
-                gainNode.gain.setValueAtTime(0.14, now);
-                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-                osc.start(now); osc.stop(now + 0.18);
             } else if (type === 'correct') {
                 osc.frequency.setValueAtTime(587.33, now); 
                 osc.frequency.setValueAtTime(880, now + 0.15); 
@@ -1362,31 +1327,6 @@
                 osc.start(now); osc.stop(now + 0.35);
             }
         } catch(e) {}
-    }
-
-    function playMaddMetronome(beats) {
-        clearInterval(maddBeatTimer);
-        var dots = document.querySelectorAll("#madd-dots-container .madd-dot");
-        var statusEl = document.getElementById("madd-lab-status");
-        for (var i = 0; i < dots.length; i++) {
-            dots[i].classList.remove("lit");
-            dots[i].style.opacity = (i < beats) ? "1" : "0.25";
-        }
-        var currentBeat = 0;
-        function step() {
-            for (var j = 0; j < dots.length; j++) dots[j].classList.remove("lit");
-            if (currentBeat < beats) {
-                dots[currentBeat].classList.add("lit");
-                playSound('beat');
-                statusEl.textContent = "Counting Harakah " + (currentBeat + 1) + " of " + beats + "...";
-                currentBeat++;
-            } else {
-                clearInterval(maddBeatTimer);
-                statusEl.textContent = "Completed " + beats + " Harakat! / اكتمل المد بمقدار " + beats + " حركات";
-            }
-        }
-        step();
-        maddBeatTimer = setInterval(step, 550);
     }
 
     // =========================================================================
@@ -2763,6 +2703,7 @@
     var isTransferPhase = false;
     var timeLimit = 20;
     var timeLeft = 20;
+    var timerEndAtMs = 0;
     var timerInterval = null;
     var matchHistory = [];
     var lifelines = {
@@ -2854,7 +2795,10 @@
         var selectedPool = filteredList.slice(0, targetCount);
         var leftoverPool = filteredList.slice(targetCount);
         if (leftoverPool.length === 0) {
-            leftoverPool = combinedList.slice();
+            var remainingFromCombined = combinedList.filter(function(q) {
+                return selectedPool.indexOf(q) === -1;
+            });
+            leftoverPool = remainingFromCombined.length > 0 ? remainingFromCombined : filteredList.slice();
             shuffleArray(leftoverPool);
         }
 
@@ -2973,7 +2917,7 @@
             totalQuestions: activePath.length,
             timeLimit: timeLimit,
             players: { team1: false, team2: false },
-            lifelines: { team1: { fiftyFifty: true }, team2: { fiftyFifty: true } },
+            lifelines: { team1: { fiftyFifty: true, usedOnQ: -1 }, team2: { fiftyFifty: true, usedOnQ: -1 } },
             students: {},
             answers: {},
             createdAt: firebase.database.ServerValue.TIMESTAMP
@@ -3112,7 +3056,7 @@
         loadQuestion();
     }
 
-    function hostPushLiveQuestion(qData) {
+    function hostPushLiveQuestion(qData, explicitStartMs) {
         if (!liveRoomRef) return;
         liveRoundResolved = false;
         clearInterval(autoAdvanceTimeout);
@@ -3129,6 +3073,7 @@
             : [];
 
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
+        var hostStartEpochMs = (typeof explicitStartMs === "number" && explicitStartMs > 0) ? explicitStartMs : Date.now();
         liveRoomRef.update({
             status: "question",
             qIndex: currentQuestion,
@@ -3136,7 +3081,7 @@
             isFinal: isFinal,
             isTieBreaker: isTieBreakerRound,
             timeLimit: timeLimit,
-            questionStartedAt: firebase.database.ServerValue.TIMESTAMP,
+            questionStartedAt: hostStartEpochMs,
             currentQuestion: {
                 type: qData.type || "mcq",
                 topic: qData.topic,
@@ -3564,6 +3509,7 @@
             if (playerCurrentQIndex !== room.qIndex) {
                 playerCurrentQIndex = room.qIndex;
                 husaryPlayCountThisRound = 0;
+                syncReplayCountFromStorage();
                 document.getElementById("player-topic").textContent = room.currentQuestion.topic;
                 document.getElementById("player-double-badge").style.display = room.isFinal ? "inline-block" : "none";
                 document.getElementById("player-tiebreaker-badge").style.display = room.isTieBreaker ? "inline-block" : "none";
@@ -3640,12 +3586,27 @@
                 var rowDiv = document.createElement("div");
                 rowDiv.className = "opt-row";
 
+                var myTeamLLObj = (playerRole === "team" && room.lifelines && room.lifelines["team" + playerTeamNumber])
+                    ? room.lifelines["team" + playerTeamNumber]
+                    : null;
+                var isHiddenBy5050 = Boolean(
+                    myTeamLLObj &&
+                    myTeamLLObj.fiftyFifty === false &&
+                    myTeamLLObj.usedOnQ === room.qIndex &&
+                    Array.isArray(room.currentQuestion.fiftyFiftyHideIndices) &&
+                    room.currentQuestion.fiftyFiftyHideIndices.indexOf(i) !== -1
+                );
+
                 var btn = document.createElement("button");
                 btn.type = "button";
                 btn.className = "opt-btn";
                 btn.setAttribute("data-action", "player-submit-answer");
                 btn.setAttribute("data-index", i);
-                btn.disabled = playerHasAnsweredCurrent;
+                btn.disabled = playerHasAnsweredCurrent || isHiddenBy5050;
+                if (isHiddenBy5050) {
+                    btn.style.opacity = "0.35";
+                    btn.style.textDecoration = "line-through";
+                }
 
                 if (playerHasAnsweredCurrent && myExistingAnswer.choice === i) {
                     btn.style.background = "#dbeafe";
@@ -4075,17 +4036,18 @@
     function startPlayerSyncedTimer(limitSec, startedAtMs) {
         clearInterval(playerTimerInterval);
         var badge = document.getElementById("player-timer-badge");
+        var startEpoch = (typeof startedAtMs === "number" && startedAtMs > 0) ? startedAtMs : Date.now();
+        var endEpoch = startEpoch + (limitSec * 1000);
         function tick() {
-            var elapsed = startedAtMs ? Math.floor((Date.now() - startedAtMs) / 1000) : 0;
-            if (elapsed < 0) elapsed = 0;
-            var rem = Math.max(0, limitSec - elapsed);
+            var remainingMs = endEpoch - Date.now();
+            var rem = Math.max(0, Math.ceil(remainingMs / 1000));
             badge.textContent = "⏱️ " + rem + "s";
             if (rem <= 5) badge.classList.add("timer-danger");
             else badge.classList.remove("timer-danger");
-            if (rem <= 0) clearInterval(playerTimerInterval);
+            if (remainingMs <= 0) clearInterval(playerTimerInterval);
         }
         tick();
-        playerTimerInterval = setInterval(tick, 500);
+        playerTimerInterval = setInterval(tick, 250);
     }
 
     function submitPlayerAnswer(choiceIndex) {
@@ -4455,42 +4417,6 @@
         } else if (action === "toggle-mute") {
             isMuted = !isMuted;
             target.textContent = isMuted ? "🔇 SFX Off" : "🔊 SFX On";
-        } else if (action === "open-lab") {
-            document.getElementById("tajweed-lab-modal").style.display = "block";
-        } else if (action === "close-lab") {
-            clearInterval(maddBeatTimer);
-            stopHusaryAudio();
-            document.getElementById("tajweed-lab-modal").style.display = "none";
-        } else if (action === "play-madd-beats") {
-            var beats = parseInt(target.getAttribute("data-beats"), 10);
-            playMaddMetronome(beats);
-        } else if (action === "show-tajweed-rule") {
-            var ruleKey = target.getAttribute("data-rule");
-            var sample = tajweedLabSamples[ruleKey];
-            if (sample) {
-                currentLabSample = sample;
-                document.getElementById("tajweed-rule-display").innerHTML = sample.html;
-                document.getElementById("tajweed-rule-note").textContent = sample.note;
-            }
-        } else if (action === "speak-lab-sample") {
-            if (currentLabSample) {
-                if (currentLabSample.husaryCode) {
-                    playHusaryAyah(currentLabSample.husaryCode, currentLabSample.tts, false);
-                } else {
-                    speakArabic(currentLabSample.tts);
-                }
-            }
-        } else if (action === "show-makhraj") {
-            var zoneKey = target.getAttribute("data-zone");
-            var zData = makharijZones[zoneKey];
-            if (zData) {
-                document.querySelectorAll(".makhraj-zone-btn").forEach(function(b) {
-                    b.classList.toggle("active-zone", b.getAttribute("data-zone") === zoneKey);
-                });
-                document.getElementById("makhraj-letters").textContent = zData.letters;
-                document.getElementById("makhraj-desc").textContent = zData.desc;
-                speakArabic(zData.tts);
-            }
         } else if (action === "player-use-5050") {
             if (playerRole !== "team" || !playerRoomRef || !playerLatestQuestion || playerHasAnsweredCurrent) return;
             var pHide = playerLatestQuestion.fiftyFiftyHideIndices;
@@ -4503,7 +4429,7 @@
                     pOptBtns[pHide[ph]].style.textDecoration = "line-through";
                 }
             }
-            playerRoomRef.child("lifelines/team" + playerTeamNumber + "/fiftyFifty").set(false);
+            playerRoomRef.child("lifelines/team" + playerTeamNumber).set({ fiftyFifty: false, usedOnQ: playerCurrentQIndex });
             target.disabled = true;
             target.textContent = "🎯 50/50 Used";
             playSound('tick');
@@ -4529,8 +4455,9 @@
             }
         } else if (action === "use-extra-time") {
             if (selectedPlayMode !== "local" || !lifelines[activeTeam].extraTime) return;
-            timeLeft += 15;
+            timerEndAtMs += 15000;
             timeLimit += 15;
+            timeLeft = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
             document.getElementById("timer-display").textContent = "⏱️ " + timeLeft + "s";
             document.getElementById("timer-display").classList.remove("timer-danger");
             lifelines[activeTeam].extraTime = false;
@@ -4846,30 +4773,42 @@
         document.getElementById("t2-box").classList.toggle("active-turn", activeTeam === 2);
     }
 
-    function startTimer() {
+    function startTimer(customStartMs) {
         clearInterval(timerInterval);
         if (currentPathName === 'easy') timeLimit = parseInt(localStorage.getItem("tajweed_easy_time") || "20", 10);
         else if (currentPathName === 'advanced') timeLimit = parseInt(localStorage.getItem("tajweed_adv_time") || "30", 10);
         else timeLimit = parseInt(localStorage.getItem("tajweed_exp_time") || "40", 10);
 
-        timeLeft = timeLimit;
+        var startEpoch = (typeof customStartMs === "number" && customStartMs > 0) ? customStartMs : Date.now();
+        timerEndAtMs = startEpoch + (timeLimit * 1000);
+        timeLeft = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
+
         var display = document.getElementById("timer-display");
         var bar = document.getElementById("timer-bar");
         display.classList.remove("timer-danger");
         display.textContent = "⏱️ " + timeLeft + "s";
         bar.style.width = "100%"; bar.style.background = "#2d6a4f";
-        
-        timerInterval = setInterval(function() {
-            timeLeft--;
+        var lastTickSecond = timeLeft;
+
+        function updateHostTimer() {
+            var remainingMs = timerEndAtMs - Date.now();
+            var nextTimeLeft = Math.max(0, Math.ceil(remainingMs / 1000));
+            timeLeft = nextTimeLeft;
             display.textContent = "⏱️ " + timeLeft + "s";
-            var percentage = Math.min(100, Math.max(0, (timeLeft / timeLimit) * 100));
+
+            var percentage = Math.min(100, Math.max(0, (remainingMs / (timeLimit * 1000)) * 100));
             bar.style.width = percentage + "%";
+
             if (timeLeft <= 5 && timeLeft > 0) {
                 display.classList.add("timer-danger");
                 bar.style.background = "#dc3545";
-                playSound('tick');
+                if (timeLeft !== lastTickSecond) {
+                    playSound('tick');
+                }
             }
-            if (timeLeft <= 0) {
+            lastTickSecond = timeLeft;
+
+            if (remainingMs <= 0) {
                 clearInterval(timerInterval);
                 if (selectedPlayMode === "live") {
                     if (!liveRoomRef) return;
@@ -4886,7 +4825,10 @@
                     handleTimeout();
                 }
             }
-        }, 1000);
+        }
+
+        updateHostTimer();
+        timerInterval = setInterval(updateHostTimer, 250);
     }
 
     function handleTimeout() {
@@ -4926,20 +4868,21 @@
         var qData = activePath[currentQuestion];
         var isFinalQuestion = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
 
+        var roundStartEpochMs = Date.now();
         if (selectedPlayMode === "live") {
             document.getElementById("turn-banner").textContent = isTieBreakerRound
                 ? "⚔️ SUDDEN-DEATH TIE-BREAKER! Fastest Correct Team Wins! / جولة كسر التعادل الحاسمة"
                 : "🌐 Live Zoom 2-Team Round — Both Teams Answering Simultaneously! / جولة مباشرة للفريقين";
             document.getElementById("turn-banner").style.background = isTieBreakerRound ? "#fee2e2" : "#e0f2fe";
             document.getElementById("turn-banner").style.color = isTieBreakerRound ? "#991b1b" : "#0369a1";
-            hostPushLiveQuestion(qData);
+            hostPushLiveQuestion(qData, roundStartEpochMs);
         } else if (selectedPlayMode === "individual") {
             document.getElementById("turn-banner").textContent = isTieBreakerRound
                 ? "⚔️ SUDDEN-DEATH TIE-BREAKER! Fastest Correct Student Wins! / جولة كسر التعادل الحاسمة"
                 : "👤 Live Individual Student Round — Everyone Answers on Their Own Screen! / جولة فردية لجميع الطلاب";
             document.getElementById("turn-banner").style.background = isTieBreakerRound ? "#fee2e2" : "#ede9fe";
             document.getElementById("turn-banner").style.color = isTieBreakerRound ? "#991b1b" : "#5b21b6";
-            hostPushLiveQuestion(qData);
+            hostPushLiveQuestion(qData, roundStartEpochMs);
         } else {
             activeTeam = (currentQuestion % 2 === 0) ? 1 : 2;
             var activeTeamName = (activeTeam === 1) ? team1Name : team2Name;
@@ -5042,7 +4985,7 @@
             }
         }
         preloadNextHusaryAyah();
-        startTimer();
+        startTimer(roundStartEpochMs);
     }
 
     function checkAnswer(selectedIndex) {
@@ -5197,10 +5140,25 @@
 
     function launchSuddenDeathTieBreaker() {
         if (reserveTieBreakerPool.length === 0) {
-            var fallbackAll = getAllCombinedQuestionsForLevel(currentPathName);
-            shuffleArray(fallbackAll);
-            reserveTieBreakerPool = fallbackAll.map(formatQuestionEntry);
+            var combinedAll = getAllCombinedQuestionsForLevel(currentPathName);
+            var enabledTopics = getEnabledTopicsForLevel(currentPathName);
+            var fallbackPool = combinedAll.filter(function(q) {
+                return enabledTopics.indexOf(q.topic) !== -1;
+            });
+            if (fallbackPool.length === 0) fallbackPool = combinedAll.slice();
+
+            var usedEnSet = {};
+            for (var i = 0; i < activePath.length; i++) {
+                usedEnSet[activePath[i].qEn] = true;
+            }
+            var unusedFallback = fallbackPool.filter(function(q) {
+                return !usedEnSet[q.qEn];
+            });
+            var poolToShuffle = unusedFallback.length > 0 ? unusedFallback : fallbackPool.slice();
+            shuffleArray(poolToShuffle);
+            reserveTieBreakerPool = poolToShuffle.map(formatQuestionEntry);
         }
+        shuffleArray(reserveTieBreakerPool);
         var tieQ = reserveTieBreakerPool.shift();
         isTieBreakerRound = true;
         activePath.push(tieQ);
