@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v10.0</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.0</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -264,6 +264,19 @@
             background: #f8d7da !important;
             border-color: #dc3545 !important;
         }
+
+        /* Usage Analytics Dashboard */
+        .analytics-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+        .kpi-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+        .kpi-value { font-size: 1.65em; font-weight: 800; color: #1b4332; display: block; }
+        .kpi-label { font-size: 0.78em; color: #64748b; font-weight: bold; text-transform: uppercase; margin-top: 2px; display: block; }
+        .stat-bar-row { margin-bottom: 8px; font-size: 0.86em; }
+        .stat-bar-label { display: flex; justify-content: space-between; margin-bottom: 3px; font-weight: 600; color: #334155; }
+        .stat-bar-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+        .stat-bar-fill { height: 100%; background: #2d6a4f; border-radius: 999px; transition: width 0.4s ease; }
+        .analytics-table { width: 100%; border-collapse: collapse; font-size: 0.85em; background: #fff; border-radius: 6px; overflow: hidden; }
+        .analytics-table th { background: #e2e8f0; color: #334155; padding: 8px; text-align: left; }
+        .analytics-table td { padding: 8px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
     </style>
 </head>
 <body>
@@ -669,6 +682,66 @@
 
     <!-- Admin Dashboard Panel -->
     <div id="admin-panel">
+        <!-- Usage & Analytics Dashboard -->
+        <div class="section-box" style="border-color:#7c3aed; background:#f5f3ff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                <div class="section-title" style="color:#5b21b6; margin-bottom:0;">📊 Game Usage &amp; Halaqah Analytics / إحصائيات استخدام المسابقة</div>
+                <div style="display:flex; gap:6px;">
+                    <button type="button" class="nav-btn" data-action="refresh-analytics" style="background:#7c3aed; color:#fff;">🔄 Refresh Stats</button>
+                    <button type="button" class="nav-btn" data-action="export-analytics-csv" style="background:#0f766e; color:#fff;">📥 Export CSV</button>
+                </div>
+            </div>
+
+            <div class="analytics-kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-value" id="stat-total-matches">0</span>
+                    <span class="kpi-label">Matches Played</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-value" id="stat-total-players">0</span>
+                    <span class="kpi-label">Total Participants</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-value" id="stat-avg-accuracy">0%</span>
+                    <span class="kpi-label">Avg Accuracy</span>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-value" id="stat-total-questions">0</span>
+                    <span class="kpi-label">Questions Answered</span>
+                </div>
+            </div>
+
+            <div class="form-row" style="margin-bottom:14px;">
+                <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:12px;">
+                    <strong style="font-size:0.88em; color:#1b4332; display:block; margin-bottom:8px;">🎮 Matches by Play Mode</strong>
+                    <div id="stat-mode-bars"></div>
+                </div>
+                <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:12px;">
+                    <strong style="font-size:0.88em; color:#1b4332; display:block; margin-bottom:8px;">📚 Matches by Difficulty Level</strong>
+                    <div id="stat-level-bars"></div>
+                </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+                <strong style="font-size:0.88em; color:#5b21b6; display:block; margin-bottom:6px;">🕒 Recent Matches (Last 15 Sessions)</strong>
+                <table class="analytics-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Level</th>
+                            <th>Mode</th>
+                            <th>Players</th>
+                            <th>Accuracy</th>
+                            <th>Winner / Champion</th>
+                        </tr>
+                    </thead>
+                    <tbody id="analytics-recent-tbody">
+                        <tr><td colspan="6" style="text-align:center; color:#64748b;">No match analytics recorded yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
         <!-- Firebase Realtime Database Config Box -->
         <div class="section-box" style="border-color:#0284c7; background:#f0f9ff;">
             <div class="section-title" style="color:#0369a1;">🔥 Firebase Live Room & Cloud Question Sync / إعدادات الربط السحابي</div>
@@ -4282,6 +4355,7 @@
         if (gsStatusEl && gsTotal > 0) {
             gsStatusEl.textContent = "✅ Active: " + gsTotal + " Google Sheet questions (L1: " + sheetQuestions.easy.length + ", L2: " + sheetQuestions.advanced.length + ", L3: " + sheetQuestions.expert.length + ")";
         }
+        loadAndRenderUsageAnalytics();
         renderTopicSelectorForLevel();
         renderCustomQuestionsList();
     }
@@ -4585,6 +4659,11 @@
             exportMatchReport();
         } else if (action === "download-certificate-png") {
             triggerHostCertificateDownload();
+        } else if (action === "refresh-analytics") {
+            loadAndRenderUsageAnalytics();
+            showAdminAlert("📊 Usage statistics refreshed!");
+        } else if (action === "export-analytics-csv") {
+            exportAnalyticsCsv();
         } else if (action === "save-firebase-config") {
             var rawCfg = document.getElementById("set-firebase-config").value.trim();
             try {
@@ -5592,6 +5671,172 @@
         }
     }
 
+
+    var cachedAnalyticsLogs = [];
+
+    function recordMatchAnalyticsToFirebase() {
+        if (!isFirebaseReady || !firebaseDb) return;
+
+        var totalQ = matchHistory.length || 0;
+        var correctQ = matchHistory.filter(function(item) { return item && item.wasCorrect; }).length;
+        var accuracyPct = totalQ > 0 ? Math.round((correctQ / totalQ) * 100) : 0;
+
+        var participantCount = 2;
+        var championLabel = "";
+        if (selectedPlayMode === "individual") {
+            var ranked = Object.keys(indivPlayersMap).map(function(id) { return indivPlayersMap[id]; })
+                .sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
+            participantCount = ranked.length;
+            championLabel = ranked.length > 0 ? (ranked[0].name + " (" + (ranked[0].score || 0) + " pts)") : "Solo Session";
+        } else {
+            if (score1 > score2) championLabel = team1Name + " (" + score1 + " pts)";
+            else if (score2 > score1) championLabel = team2Name + " (" + score2 + " pts)";
+            else championLabel = "Draw (" + score1 + " - " + score2 + ")";
+        }
+
+        firebaseDb.ref("analytics/matches").push({
+            timestamp: firebase.database.ServerValue.TIMESTAMP,
+            dateStr: new Date().toLocaleDateString(),
+            level: currentPathName,
+            mode: selectedPlayMode,
+            participants: participantCount,
+            questionsCount: totalQ,
+            correctCount: correctQ,
+            accuracyPct: accuracyPct,
+            champion: championLabel
+        });
+    }
+
+    function loadAndRenderUsageAnalytics() {
+        if (!isFirebaseReady || !firebaseDb) return;
+        firebaseDb.ref("analytics/matches").limitToLast(200).once("value", function(snap) {
+            var raw = snap.val() || {};
+            var logs = Object.keys(raw).map(function(k) { return raw[k]; })
+                .sort(function(a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+            cachedAnalyticsLogs = logs;
+
+            var totalMatches = logs.length;
+            var totalPlayers = 0;
+            var totalQuestions = 0;
+            var totalCorrect = 0;
+
+            var modeCounts = { local: 0, live: 0, individual: 0 };
+            var levelCounts = { easy: 0, advanced: 0, expert: 0 };
+
+            logs.forEach(function(m) {
+                totalPlayers += (m.participants || 2);
+                totalQuestions += (m.questionsCount || 0);
+                totalCorrect += (m.correctCount || 0);
+                if (modeCounts[m.mode] !== undefined) modeCounts[m.mode]++;
+                if (levelCounts[m.level] !== undefined) levelCounts[m.level]++;
+            });
+
+            var avgAcc = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+
+            document.getElementById("stat-total-matches").textContent = totalMatches;
+            document.getElementById("stat-total-players").textContent = totalPlayers;
+            document.getElementById("stat-avg-accuracy").textContent = avgAcc + "%";
+            document.getElementById("stat-total-questions").textContent = totalQuestions;
+
+            renderStatBars("stat-mode-bars", [
+                { label: "🖥️ Single Screen", count: modeCounts.local, color: "#2d6a4f" },
+                { label: "🌐 Live Zoom (2 Teams)", count: modeCounts.live, color: "#0284c7" },
+                { label: "👤 Individual Students", count: modeCounts.individual, color: "#7c3aed" }
+            ], totalMatches);
+
+            renderStatBars("stat-level-bars", [
+                { label: "🟢 Level 1: Core", count: levelCounts.easy, color: "#16a34a" },
+                { label: "🔴 Level 2: Advanced", count: levelCounts.advanced, color: "#dc2626" },
+                { label: "⭐ Level 3: Expert", count: levelCounts.expert, color: "#7c3aed" }
+            ], totalMatches);
+
+            var tbody = document.getElementById("analytics-recent-tbody");
+            tbody.innerHTML = "";
+            if (logs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">No match analytics recorded yet.</td></tr>';
+                return;
+            }
+
+            logs.slice(0, 15).forEach(function(m) {
+                var tr = document.createElement("tr");
+                var cells = [
+                    m.dateStr || "-",
+                    (m.level || "").toUpperCase(),
+                    m.mode === "individual" ? "Individual" : (m.mode === "live" ? "Live Zoom" : "Single Screen"),
+                    String(m.participants || 2),
+                    (m.accuracyPct || 0) + "%",
+                    m.champion || "-"
+                ];
+                cells.forEach(function(txt) {
+                    var td = document.createElement("td");
+                    td.textContent = txt;
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        });
+    }
+
+    function renderStatBars(containerId, items, total) {
+        var el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML = "";
+        items.forEach(function(item) {
+            var pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+            var row = document.createElement("div");
+            row.className = "stat-bar-row";
+
+            var lbl = document.createElement("div");
+            lbl.className = "stat-bar-label";
+            var spanLeft = document.createElement("span");
+            spanLeft.textContent = item.label;
+            var spanRight = document.createElement("span");
+            spanRight.textContent = item.count + " (" + pct + "%)";
+            lbl.appendChild(spanLeft);
+            lbl.appendChild(spanRight);
+
+            var track = document.createElement("div");
+            track.className = "stat-bar-track";
+
+            var fill = document.createElement("div");
+            fill.className = "stat-bar-fill";
+            fill.style.width = pct + "%";
+            fill.style.background = item.color;
+
+            track.appendChild(fill);
+            row.appendChild(lbl);
+            row.appendChild(track);
+            el.appendChild(row);
+        });
+    }
+
+    function exportAnalyticsCsv() {
+        if (!cachedAnalyticsLogs || cachedAnalyticsLogs.length === 0) {
+            alert("No analytics data available to export yet.");
+            return;
+        }
+        var rows = ["Date,Level,Mode,Participants,Questions,Correct,Accuracy%,Champion"];
+        cachedAnalyticsLogs.forEach(function(m) {
+            rows.push([
+                '"' + (m.dateStr || "") + '"',
+                '"' + (m.level || "") + '"',
+                '"' + (m.mode || "") + '"',
+                m.participants || 0,
+                m.questionsCount || 0,
+                m.correctCount || 0,
+                m.accuracyPct || 0,
+                '"' + String(m.champion || "").replace(/"/g, '""') + '"'
+            ].join(","));
+        });
+        var blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "tajweed_halaqah_usage_analytics.csv";
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
     function showSummary() {
         clearInterval(timerInterval);
         clearInterval(autoAdvanceTimeout);
@@ -5673,6 +5918,7 @@
             }, 60000);
         }
 
+        recordMatchAnalyticsToFirebase();
         evaluateMatchMasteryBadges();
         renderMatchReviewList();
         setTimeout(fetchLiveLeaderboard, 1300);
