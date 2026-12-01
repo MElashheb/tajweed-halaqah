@@ -4660,7 +4660,7 @@
         } else if (action === "download-certificate-png") {
             triggerHostCertificateDownload();
         } else if (action === "refresh-analytics") {
-            loadAndRenderUsageAnalytics();
+            loadAndRenderUsageAnalytics(true);
             showAdminAlert("📊 Usage statistics refreshed!");
         } else if (action === "export-analytics-csv") {
             exportAnalyticsCsv();
