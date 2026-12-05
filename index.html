@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.1</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.3</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2777,6 +2777,7 @@
     var playerHasAnsweredCurrent = false;
     var playerTimerInterval = null;
     var playerLatestQuestion = null;
+    var playerLastRenderedOptionsSig = "";
 
     var currentPathName = 'easy';
     var activePath = [];
@@ -2826,6 +2827,7 @@
             liveRoomRef.child("players").off();
             liveRoomRef.child("students").off();
             liveRoomRef.child("answers").off();
+            liveRoomRef.child("lifelines").off();
             liveRoomRef.off();
             liveRoomRef = null;
         }
@@ -3316,6 +3318,10 @@
             st.questionsAnswered = (st.questionsAnswered || 0) + 1;
             if (ans && ans.choice === qData.correct) {
                 st.correctCount = (st.correctCount || 0) + 1;
+                if (qData.husaryCode) st.audioCorrectCount = (st.audioCorrectCount || 0) + 1;
+                if (sId === fastestId) st.speedBonusCount = (st.speedBonusCount || 0) + 1;
+                if (isFinal) st.finaleCorrect = true;
+                if (isTieBreakerRound) st.tieBreakerWon = true;
                 st.streak = (st.streak || 0) + 1;
                 if (st.streak > (st.maxStreak || 0)) st.maxStreak = st.streak;
                 var pts = 1 + (sId === fastestId ? 1 : 0) + (st.streak >= 3 ? 1 : 0);
@@ -3452,6 +3458,32 @@
         } else {
             document.getElementById("join-team-group").style.display = "block";
             document.getElementById("join-student-name-group").style.display = "block";
+        }
+
+        function syncJoinFieldsFromRoomCode(codeVal) {
+            var clean = String(codeVal || "").trim();
+            if (clean.length !== 4 || !isFirebaseReady || !firebaseDb) return;
+            firebaseDb.ref("rooms/" + clean + "/roomMode").once("value", function(snap) {
+                var rMode = snap.val();
+                if (rMode === "individual") {
+                    document.getElementById("join-team-group").style.display = "none";
+                    document.getElementById("join-student-name-group").style.display = "block";
+                } else if (rMode === "live") {
+                    document.getElementById("join-team-group").style.display = "block";
+                    document.getElementById("join-student-name-group").style.display = "none";
+                }
+            });
+        }
+
+        var roomInputEl = document.getElementById("join-room-code-input");
+        if (roomInputEl && !roomInputEl.getAttribute("data-mode-listener")) {
+            roomInputEl.setAttribute("data-mode-listener", "1");
+            roomInputEl.addEventListener("input", function() {
+                syncJoinFieldsFromRoomCode(this.value);
+            });
+        }
+        if (prefillRoom && String(prefillRoom).trim().length === 4) {
+            syncJoinFieldsFromRoomCode(prefillRoom);
         }
     }
 
@@ -3609,6 +3641,7 @@
 
             if (playerCurrentQIndex !== room.qIndex) {
                 playerCurrentQIndex = room.qIndex;
+                playerLastRenderedOptionsSig = "";
                 husaryPlayCountThisRound = 0;
                 syncReplayCountFromStorage();
                 document.getElementById("player-topic").textContent = room.currentQuestion.topic;
@@ -3653,6 +3686,18 @@
                     pLifelineBar.style.display = "none";
                 }
             }
+
+            var myTeamLLCheck = (playerRole === "team" && room.lifelines && room.lifelines["team" + playerTeamNumber])
+                ? room.lifelines["team" + playerTeamNumber]
+                : null;
+            var currentOptionsSig = [
+                room.qIndex,
+                playerHasAnsweredCurrent ? ("ans:" + myExistingAnswer.choice) : "unans",
+                (myTeamLLCheck && myTeamLLCheck.fiftyFifty === false) ? ("5050:" + myTeamLLCheck.usedOnQ) : "no5050"
+            ].join("|");
+
+            if (currentOptionsSig !== playerLastRenderedOptionsSig) {
+                playerLastRenderedOptionsSig = currentOptionsSig;
 
             if (isSpotQ && pSpotBox) {
                 optContainer.style.display = "none";
@@ -3738,6 +3783,7 @@
                 rowDiv.appendChild(audioBtn);
                 optContainer.appendChild(rowDiv);
                 }
+            }
             }
 
             if (playerHasAnsweredCurrent) {
@@ -5696,6 +5742,10 @@
             if (pct >= 90) addBadge("sharpshooter");
             if (pct === 100 && denom >= 6) addBadge("flawless_100");
         }
+        if ((studentObj.audioCorrectCount || 0) >= 2) addBadge("husary_ear");
+        if ((studentObj.speedBonusCount || 0) >= 4) addBadge("speed_demon");
+        if (studentObj.finaleCorrect) addBadge("finale_hero");
+        if (studentObj.tieBreakerWon) addBadge("tiebreaker_king");
 
         if (levelName === "easy") addBadge("core_master");
         if (levelName === "advanced") addBadge("adv_master");
