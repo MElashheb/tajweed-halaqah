@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.0</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.1</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -355,6 +355,7 @@
             </div>
             <div class="team-box indiv-box" id="indiv-stats-box" style="display:none;">
                 👥 Students Joined: <span id="indiv-joined-count">0</span> • Locked In: <span id="indiv-locked-count">0</span>
+                <div id="indiv-locked-names" style="font-size:0.8em; font-weight:normal; margin-top:4px; color:#4c1d95;"></div>
             </div>
             <div class="timer-badge" id="timer-display">⏱️ 20s</div>
         </div>
@@ -1134,6 +1135,7 @@
     var currentHostHusaryCode = null;
     var currentPlayerHusaryCode = null;
     var husaryPlayCountThisRound = 0;
+    var husaryPendingCountThisPlay = false;
 
     function preloadNextHusaryAyah() {
         if (!Array.isArray(activePath)) return;
@@ -1193,12 +1195,21 @@
         });
     }
 
-    husaryAudioPlayer.onplaying = function() { setHusaryButtonsState("playing"); };
+    husaryAudioPlayer.onplaying = function() {
+        if (husaryPendingCountThisPlay) {
+            husaryPendingCountThisPlay = false;
+            husaryPlayCountThisRound++;
+            persistReplayCountToStorage();
+        }
+        setHusaryButtonsState("playing");
+        refreshHusaryReplayButtons();
+    };
     husaryAudioPlayer.onended = function() {
         setHusaryButtonsState("idle");
         refreshHusaryReplayButtons();
     };
     husaryAudioPlayer.onerror = function() {
+        husaryPendingCountThisPlay = false;
         setHusaryButtonsState("idle");
         refreshHusaryReplayButtons();
     };
@@ -1243,11 +1254,8 @@
             refreshHusaryReplayButtons();
             return;
         }
-        if (countTowardsLimit) {
-            husaryPlayCountThisRound++;
-            persistReplayCountToStorage();
-        }
         stopHusaryAudio();
+        husaryPendingCountThisPlay = Boolean(countTowardsLimit);
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         setHusaryButtonsState("loading");
         var url = "https://everyayah.com/data/Husary_128kbps/" + surahAyahCode + ".mp3";
@@ -1255,7 +1263,9 @@
         husaryAudioPlayer.load();
         husaryAudioPlayer.play().catch(function(err) {
             console.warn("Al-Husary stream fallback to TTS:", err);
+            husaryPendingCountThisPlay = false;
             setHusaryButtonsState("idle");
+            refreshHusaryReplayButtons();
             if (fallbackArabicText) speakArabic(fallbackArabicText);
         });
     }
@@ -2630,7 +2640,15 @@
             ? cloudCustomQuestions[level]
             : JSON.parse(localStorage.getItem("tajweed_duallang_" + level) || "[]");
         var gsList = sheetQuestions[level] || [];
-        return baseList.concat(customList).concat(gsList);
+        var merged = baseList.concat(customList).concat(gsList);
+        var seen = {};
+        return merged.filter(function(q) {
+            if (!q || !q.qEn) return false;
+            var key = q.qEn.trim().toLowerCase();
+            if (seen[key]) return false;
+            seen[key] = true;
+            return true;
+        });
     }
 
     function getUniqueTopicsWithCounts(level) {
@@ -2996,8 +3014,7 @@
             createdAt: firebase.database.ServerValue.TIMESTAMP
         });
 
-        // Automatically remove this room if the host closes the browser tab unexpectedly
-        liveRoomRef.onDisconnect().remove();
+        // Stale rooms are automatically cleaned up after 6 hours or 60s after match completion
 
         if (firebaseAnalytics) {
             try { firebaseAnalytics.logEvent("create_live_room", { level: currentPathName, mode: selectedPlayMode }); } catch (e) {}
@@ -3120,6 +3137,14 @@
                 document.getElementById("indiv-joined-count").textContent = totalStudents;
                 document.getElementById("indiv-locked-count").textContent = lockedCount;
 
+                var lockedNamesEl = document.getElementById("indiv-locked-names");
+                if (lockedNamesEl) {
+                    var lockedNames = Object.keys(ans).map(function(sId) {
+                        return (indivPlayersMap[sId] && indivPlayersMap[sId].name) ? ("🔒 " + indivPlayersMap[sId].name) : null;
+                    }).filter(Boolean);
+                    lockedNamesEl.textContent = lockedNames.length > 0 ? lockedNames.join("  •  ") : "⏳ Waiting for students to lock in...";
+                }
+
                 if (totalStudents > 0 && lockedCount >= totalStudents) {
                     evaluateIndividualRound(ans);
                 }
@@ -3135,6 +3160,8 @@
         clearInterval(autoAdvanceTimeout);
         document.getElementById("host-indiv-podium").style.display = "none";
         document.getElementById("indiv-locked-count").textContent = "0";
+        var resetLockedNamesEl = document.getElementById("indiv-locked-names");
+        if (resetLockedNamesEl) resetLockedNamesEl.textContent = "⏳ Waiting for students to lock in...";
 
         var wrongPool = [];
         for (var i = 0; i < qData.options.length; i++) {
@@ -5400,16 +5427,20 @@
         ctx.font = "bold 32px sans-serif";
         ctx.fillText(scoreText || "", 600, 495);
 
+        ctx.direction = "ltr";
         if (Array.isArray(badgesArr) && badgesArr.length > 0) {
-        ctx.fillStyle = "#92400e";
-        ctx.font = "bold 20px sans-serif";
-        var line1 = badgesArr.slice(0, 4).map(function(b) { return b.icon + " " + b.titleEn; }).join("   •   ");
-        ctx.fillText("Badges: " + line1, 600, 565);
-        if (badgesArr.length > 4) {
-            var line2 = badgesArr.slice(4, 8).map(function(b) { return b.icon + " " + b.titleEn; }).join("   •   ");
-            ctx.fillText(line2, 600, 595);
+            ctx.fillStyle = "#92400e";
+            ctx.font = "bold 20px sans-serif";
+            var line1 = badgesArr.slice(0, 4).map(function(b) { return b.icon + " " + b.titleEn; }).join("   •   ");
+            ctx.fillText("Badges: " + line1, 600, 565);
+            if (badgesArr.length > 4) {
+                var line2Items = badgesArr.slice(4, 8).map(function(b) { return b.icon + " " + b.titleEn; });
+                if (badgesArr.length > 8) {
+                    line2Items.push("+" + (badgesArr.length - 8) + " more");
+                }
+                ctx.fillText(line2Items.join("   •   "), 600, 595);
+            }
         }
-    }
 
         ctx.fillStyle = "#64748b";
         ctx.font = "20px sans-serif";
@@ -5928,7 +5959,7 @@
         clearInterval(timerInterval);
         if (liveRoomRef) {
             try {
-                liveRoomRef.onDisconnect().cancel();
+
                 liveRoomRef.remove();
             } catch (e) {}
         }
