@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.5</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.6</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +19,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; color: #333; padding: 15px; margin: 0; box-sizing: border-box; text-align: left; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; color: #333; padding: 15px; margin: 0; box-sizing: border-box; text-align: left; min-height: 100vh; min-height: 100dvh; }
         .game-card { background: #fff; max-width: 880px; margin: 0 auto; padding: 25px 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); border-top: 6px solid #2d6a4f; transition: all 0.3s ease; }
         
         .top-nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
@@ -1263,6 +1263,7 @@
         husaryAudioPlayer.src = url;
         husaryAudioPlayer.load();
         husaryAudioPlayer.play().catch(function(err) {
+            if (err && err.name === "AbortError") return;
             console.warn("Al-Husary stream fallback to TTS:", err);
             husaryPendingCountThisPlay = false;
             setHusaryButtonsState("idle");
@@ -2763,6 +2764,7 @@
     var liveRoomCode = null;
     var liveRoomRef = null;
     var liveRoundResolved = false;
+    var lastEvaluatedQIndex = -1;
     var autoAdvanceTimeout = null;
     var indivPlayersMap = {};
 
@@ -3157,9 +3159,12 @@
         loadQuestion();
     }
 
+    var lastEvaluatedQIndex = -1;
+
     function hostPushLiveQuestion(qData, explicitStartMs) {
         if (!liveRoomRef) return;
         liveRoundResolved = false;
+        lastEvaluatedQIndex = -1;
         clearInterval(autoAdvanceTimeout);
         document.getElementById("host-indiv-podium").style.display = "none";
         document.getElementById("indiv-locked-count").textContent = "0";
@@ -3201,8 +3206,9 @@
     }
 
     function evaluateLiveSimultaneousRound(ans1, ans2) {
-        if (liveRoundResolved) return;
+        if (liveRoundResolved || lastEvaluatedQIndex === currentQuestion) return;
         liveRoundResolved = true;
+        lastEvaluatedQIndex = currentQuestion;
         clearInterval(timerInterval);
 
         var qData = activePath[currentQuestion];
@@ -3293,8 +3299,9 @@
     }
 
     function evaluateIndividualRound(answersMap) {
-        if (liveRoundResolved) return;
+        if (liveRoundResolved || lastEvaluatedQIndex === currentQuestion) return;
         liveRoundResolved = true;
+        lastEvaluatedQIndex = currentQuestion;
         clearInterval(timerInterval);
 
         var qData = activePath[currentQuestion];
@@ -4307,7 +4314,16 @@
         var correctIdx = parseInt(q.correct, 10);
         if (isNaN(correctIdx) || correctIdx < 0 || correctIdx > 3) correctIdx = 0;
 
+        var qType = (q.type === "spot-word") ? "spot-word" : "mcq";
+        if (qType === "spot-word") {
+            cleanOpts = q.options.map(function(opt) {
+                return { en: String((opt && opt.en) || "").trim(), ar: String((opt && opt.ar) || "").trim() };
+            });
+            if (isNaN(correctIdx) || correctIdx < 0 || correctIdx >= cleanOpts.length) correctIdx = 0;
+        }
+
         return {
+            type: qType,
             topic: String(q.topic || "Custom / مخصص").trim(),
             husaryCode: rawCode.length === 6 ? rawCode : "",
             husaryLabel: String(q.husaryLabel || "").trim(),
@@ -4608,6 +4624,7 @@
             timeLeft = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
             document.getElementById("timer-display").textContent = "⏱️ " + timeLeft + "s";
             document.getElementById("timer-display").classList.remove("timer-danger");
+            document.getElementById("timer-bar").style.background = "#2d6a4f";
             lifelines[activeTeam].extraTime = false;
             updateLifelineButtonsUI();
             playSound('tick');
@@ -6148,6 +6165,10 @@
 
     function restartGame() {
         clearInterval(timerInterval);
+        clearInterval(autoAdvanceTimeout);
+        isTieBreakerRound = false;
+        reserveTieBreakerPool = [];
+        lastEvaluatedQIndex = -1;
         if (liveRoomRef) {
             try {
 
