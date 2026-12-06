@@ -3035,6 +3035,7 @@
         }
 
         liveRoomRef.set({
+		    hostUid: (firebaseAuth && firebaseAuth.currentUser) ? firebaseAuth.currentUser.uid : null,
             status: "lobby",
             roomMode: selectedPlayMode,
             levelName: currentPathName,
