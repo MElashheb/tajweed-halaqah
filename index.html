@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.7</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.8</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,6 +25,7 @@
         .top-nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #eee; padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
         h2 { color: #1b4332; margin: 0; font-size: 1.2em; }
         
+        button, .mode-card, .topic-check-item { touch-action: manipulation; }
         .nav-btn { background: #e2e8f0; color: #334155; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-family: inherit; font-size: 0.85em; transition: 0.2s; }
         .nav-btn:hover { background: #cbd5e1; }
         .nav-btn.active { background: #2d6a4f; color: white; }
@@ -310,8 +311,6 @@
             <button type="button" class="nav-btn" data-action="cancel-password" style="padding:8px 18px;">Cancel / إلغاء</button>
         </div>
     </div>
-
-   
 
     <!-- Student Rules Modal -->
     <div id="rules-modal" class="modal-box">
@@ -1233,6 +1232,10 @@
         refreshHusaryReplayButtons();
     };
     husaryAudioPlayer.onerror = function() {
+        if (isAudioReplayLimitEnabled() && husaryPlayCountThisRound > 0) {
+            husaryPlayCountThisRound--;
+            persistReplayCountToStorage();
+        }
         husaryPendingCountThisPlay = false;
         setHusaryButtonsState("idle");
         refreshHusaryReplayButtons();
@@ -1280,6 +1283,11 @@
         }
         stopHusaryAudio();
         husaryPendingCountThisPlay = Boolean(countTowardsLimit);
+        if (husaryPendingCountThisPlay) {
+            husaryPlayCountThisRound++;
+            persistReplayCountToStorage();
+            husaryPendingCountThisPlay = false;
+        }
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         setHusaryButtonsState("loading");
         var url = "https://everyayah.com/data/Husary_128kbps/" + surahAyahCode + ".mp3";
@@ -1288,6 +1296,10 @@
         husaryAudioPlayer.play().catch(function(err) {
             if (err && err.name === "AbortError") return;
             console.warn("Al-Husary stream fallback to TTS:", err);
+            if (isAudioReplayLimitEnabled() && husaryPlayCountThisRound > 0) {
+                husaryPlayCountThisRound--;
+                persistReplayCountToStorage();
+            }
             husaryPendingCountThisPlay = false;
             setHusaryButtonsState("idle");
             refreshHusaryReplayButtons();
@@ -1622,16 +1634,16 @@
             },
             {
                 topic: "Noon Sakinah: Idgham / الإدغام بغنة",
-                qEn: "Which are the letters of Idgham with Ghunnah ?",
-                qAr: "ما هي حروف الإدغام بغنة ؟",
+                qEn: "Which are the letters of Idgham with Ghunnah?",
+                qAr: "ما هي حروف الإدغام بغنة؟",
                 options: [
-                    { en: "ي ، ن ، م ، و", ar: "ي ، ن ، م ، و" },
+                    { en: "ي ، ن ، م ، و (Yanmu)", ar: "ي ، ن ، م ، و (يَنْمُو)" },
                     { en: "ل ، ر", ar: "ل ، ر" },
                     { en: "ء ، هـ ، ع ، ح ، غ ، خ", ar: "ء ، هـ ، ع ، ح ، غ ، خ" },
                     { en: "ب", ar: "ب" }
                 ],
                 correct: 0,
-                explanation: "Yar-mun (Yaa, Noon, Meem, Waw) letters make up Idgham with Ghunnah. / حروف الإدغام بغنة هي المجموعة في كلمة (يرمن)."
+                explanation: "Yanmu (Yaa, Noon, Meem, Waw) letters make up Idgham with Ghunnah. / حروف الإدغام بغنة هي المجموعة في كلمة (يَنْمُو)."
             },
             {
                 topic: "Noon Sakinah: Ikhfa' / الإخفاء الحقيقي",
@@ -2173,8 +2185,8 @@
             },
             {
                 topic: "Madd Al-Munfasil / المد الجائز المنفصل",
-                qEn: "In (بِمَا أُنزِلَ) where a Madd letter ends the first word and Hamzah begins the next word, what is the Madd called and its count in Hafs via Shatibiyyah?",
-                qAr: "في قوله تعالى (بِمَا أُنزِلَ) حيث جاء حرف المد آخر الكلمة الأولى والهمز أول الثانية، ما اسم المد ومقداره من طريق الشاطبية؟",
+                qEn: "In (بِمَآ أُنْزِلَ) where a Madd letter ends the first word and Hamzah begins the next word, what is the Madd called and its count in Hafs via Shatibiyyah?",
+                qAr: "في قوله تعالى (بِمَآ أُنْزِلَ) حيث جاء حرف المد آخر الكلمة الأولى والهمز أول الثانية، ما اسم المد ومقداره من طريق الشاطبية؟",
                 options: [
                     { en: "Madd Ja'iz Munfasil, stretched for 4 or 5 counts", ar: "المد الجائز المنفصل، ويمد 4 أو 5 حركات من طريق الشاطبية" },
                     { en: "Madd Lazim, stretched for 6 counts", ar: "مد لازم 6 حركات" },
@@ -2907,8 +2919,6 @@
 
         var targetCount = parseInt(localStorage.getItem("tajweed_q_count") || "10", 10);
         if (targetCount > filteredList.length) targetCount = filteredList.length;
-
-
 
         shuffleArray(filteredList);
         var selectedPool = filteredList.slice(0, targetCount);
@@ -4734,15 +4744,17 @@
             var qData = activePath[currentQuestion];
             if (qData && qData.qAr) speakArabic(qData.qAr);
         } else if (action === "speak-option") {
-            var optIndex = parseInt(target.getAttribute("data-index"), 10);
+            var speakOptIdx = parseInt(target.getAttribute("data-index"), 10);
             var qObj = activePath[currentQuestion];
-            if (qObj && qObj.options[optIndex]) speakArabic(qObj.options[optIndex].ar);
+            if (qObj && qObj.options[speakOptIdx]) speakArabic(qObj.options[speakOptIdx].ar);
         } else if (action === "check-answer") {
             if (selectedPlayMode !== "local") return;
-            var optIndex = parseInt(target.getAttribute("data-index"), 10);
-            checkAnswer(optIndex);
+            var answerOptIdx = parseInt(target.getAttribute("data-index"), 10);
+            checkAnswer(answerOptIdx);
         } else if (action === "trigger-transfer") {
             isTransferPhase = true;
+            husaryPlayCountThisRound = 0;
+            refreshHusaryReplayButtons();
             activeTeam = (activeTeam === 1) ? 2 : 1;
             var newActiveTeamName = (activeTeam === 1) ? team1Name : team2Name;
             document.getElementById("transfer-btn").style.display = "none";
@@ -5689,7 +5701,6 @@
         var earnedBadges = MASTERY_BADGES.filter(function(b) { return !!unlockedMap[b.id]; });
         downloadCertificatePng(recipient, sub, scoreLine, earnedBadges);
     }
-
 
     // =========================================================================
     // MASTERY BADGES SYSTEM
