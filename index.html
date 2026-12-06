@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.6</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.7</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1026,6 +1026,23 @@
         measurementId: "G-Z646CGD3P1"
     };
 
+    var firebaseServerOffsetMs = 0;
+
+    function getSyncedNow() {
+        return Date.now() + firebaseServerOffsetMs;
+    }
+
+    function ensureFirebaseAnonAuth() {
+        if (!firebaseAuth) return Promise.resolve(null);
+        if (firebaseAuth.currentUser) return Promise.resolve(firebaseAuth.currentUser);
+        return firebaseAuth.signInAnonymously()
+            .then(function(cred) { return cred.user; })
+            .catch(function(err) {
+                console.warn("Anonymous auth warning (check Firebase Auth Anonymous provider):", err);
+                return null;
+            });
+    }
+
     var firebaseDb = null;
     var firebaseAuth = null;
     var firebaseAnalytics = null;
@@ -1064,6 +1081,12 @@
                 try { firebaseAnalytics = firebase.analytics(); } catch (aErr) {}
             }
             isFirebaseReady = true;
+            try {
+                firebaseDb.ref(".info/serverTimeOffset").on("value", function(snap) {
+                    var offset = snap.val();
+                    if (typeof offset === "number") firebaseServerOffsetMs = offset;
+                });
+            } catch (offErr) {}
             subscribeToCloudCustomQuestions();
             return true;
         } catch (err) {
@@ -2930,6 +2953,7 @@
         cleanupFirebaseListeners();
         buildQuestionPool();
 
+        ensureFirebaseAnonAuth().then(function() {
         // Sweep and delete abandoned rooms older than 6 hours (21,600,000 ms)
         var sixHoursAgo = Date.now() - (6 * 60 * 60 * 1000);
         firebaseDb.ref("rooms")
@@ -2962,6 +2986,7 @@
             liveRoomCode = uniqueCode;
             liveRoomRef = firebaseDb.ref("rooms/" + liveRoomCode);
             finishCreatingLiveLobby();
+        });
         });
         return;
     }
@@ -3134,6 +3159,17 @@
                 }
             });
         } else {
+            liveRoomRef.child("students").on("value", function(sSnap) {
+                var latestStudents = sSnap.val() || {};
+                Object.keys(latestStudents).forEach(function(sId) {
+                    if (!indivPlayersMap[sId]) {
+                        indivPlayersMap[sId] = latestStudents[sId];
+                    } else if (latestStudents[sId] && latestStudents[sId].name) {
+                        indivPlayersMap[sId].name = latestStudents[sId].name;
+                    }
+                });
+                document.getElementById("indiv-joined-count").textContent = Object.keys(indivPlayersMap).length;
+            });
             liveRoomRef.child("answers").on("value", function(snap) {
                 if (liveRoundResolved) return;
                 var ans = snap.val() || {};
@@ -3159,8 +3195,6 @@
         loadQuestion();
     }
 
-    var lastEvaluatedQIndex = -1;
-
     function hostPushLiveQuestion(qData, explicitStartMs) {
         if (!liveRoomRef) return;
         liveRoundResolved = false;
@@ -3181,7 +3215,7 @@
             : [];
 
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
-        var hostStartEpochMs = (typeof explicitStartMs === "number" && explicitStartMs > 0) ? explicitStartMs : Date.now();
+        var hostStartEpochMs = (typeof explicitStartMs === "number" && explicitStartMs > 0) ? explicitStartMs : getSyncedNow();
         liveRoomRef.update({
             status: "question",
             qIndex: currentQuestion,
@@ -3511,6 +3545,8 @@
         cleanupFirebaseListeners();
         playerRoomCode = code;
         playerCurrentQIndex = -1;
+
+        ensureFirebaseAnonAuth().then(function() {
         playerRoomRef = firebaseDb.ref("rooms/" + code);
 
         playerRoomRef.once("value", function(snap) {
@@ -3590,6 +3626,7 @@
                 if (!room) return;
                 renderPlayerRoomState(room);
             });
+        });
         });
     }
 
@@ -3682,7 +3719,7 @@
             var p5050Btn = document.getElementById("btn-player-5050");
 
             if (pLifelineBar && p5050Btn) {
-                if (playerRole === "team" && !isSpotQ) {
+                if (playerRole === "team" && !isSpotQ && Array.isArray(room.currentQuestion.options) && room.currentQuestion.options.length >= 4) {
                     pLifelineBar.style.display = "block";
                     var myTeamLL = (room.lifelines && room.lifelines["team" + playerTeamNumber]) ? room.lifelines["team" + playerTeamNumber] : { fiftyFifty: true };
                     var has5050 = (myTeamLL.fiftyFifty !== false);
@@ -4190,10 +4227,10 @@
     function startPlayerSyncedTimer(limitSec, startedAtMs) {
         clearInterval(playerTimerInterval);
         var badge = document.getElementById("player-timer-badge");
-        var startEpoch = (typeof startedAtMs === "number" && startedAtMs > 0) ? startedAtMs : Date.now();
+        var startEpoch = (typeof startedAtMs === "number" && startedAtMs > 0) ? startedAtMs : getSyncedNow();
         var endEpoch = startEpoch + (limitSec * 1000);
         function tick() {
-            var remainingMs = endEpoch - Date.now();
+            var remainingMs = endEpoch - getSyncedNow();
             var rem = Math.max(0, Math.ceil(remainingMs / 1000));
             badge.textContent = "⏱️ " + rem + "s";
             if (rem <= 5) badge.classList.add("timer-danger");
@@ -4299,28 +4336,25 @@
         if (!qEn && !qAr) return null;
         if (!Array.isArray(q.options) || q.options.length < 2) return null;
 
+        var qType = (q.type === "spot-word") ? "spot-word" : "mcq";
+        var maxOpts = (qType === "spot-word") ? q.options.length : Math.min(4, q.options.length);
         var cleanOpts = [];
-        for (var i = 0; i < 4; i++) {
+        for (var i = 0; i < maxOpts; i++) {
             var opt = q.options[i] || { en: "", ar: "" };
-            cleanOpts.push({
-                en: String(opt.en || "").trim(),
-                ar: String(opt.ar || "").trim()
-            });
+            var enStr = String(opt.en || "").trim();
+            var arStr = String(opt.ar || "").trim();
+            if (enStr || arStr) {
+                cleanOpts.push({ en: enStr, ar: arStr });
+            }
         }
+        if (cleanOpts.length < 2) return null;
+
         var rawCode = String(q.husaryCode || "").trim();
         if (rawCode && /^\d+$/.test(rawCode) && rawCode.length < 6) {
             rawCode = ("000000" + rawCode).slice(-6);
         }
         var correctIdx = parseInt(q.correct, 10);
-        if (isNaN(correctIdx) || correctIdx < 0 || correctIdx > 3) correctIdx = 0;
-
-        var qType = (q.type === "spot-word") ? "spot-word" : "mcq";
-        if (qType === "spot-word") {
-            cleanOpts = q.options.map(function(opt) {
-                return { en: String((opt && opt.en) || "").trim(), ar: String((opt && opt.ar) || "").trim() };
-            });
-            if (isNaN(correctIdx) || correctIdx < 0 || correctIdx >= cleanOpts.length) correctIdx = 0;
-        }
+        if (isNaN(correctIdx) || correctIdx < 0 || correctIdx >= cleanOpts.length) correctIdx = 0;
 
         return {
             type: qType,
@@ -4584,7 +4618,10 @@
         } else if (action === "player-use-5050") {
             if (playerRole !== "team" || !playerRoomRef || !playerLatestQuestion || playerHasAnsweredCurrent) return;
             var pHide = playerLatestQuestion.fiftyFiftyHideIndices;
-            if (!Array.isArray(pHide) || pHide.length < 2) return;
+            if (!Array.isArray(pHide) || pHide.length < 2) {
+                alert("50/50 lifeline is only available on 4-option questions! / هذا الخيار متاح للأسئلة ذات ٤ اختيارات فقط");
+                return;
+            }
             var pOptBtns = document.querySelectorAll("#player-options .opt-btn");
             for (var ph = 0; ph < pHide.length; ph++) {
                 if (pOptBtns[pHide[ph]]) {
@@ -4819,11 +4856,8 @@
         } else if (action === "export-questions") {
             exportCustomQuestions();
         } else if (action === "view-all-bank") {
-            var win = window.open("", "_blank");
-            if (!win) {
-                showAdminAlert("⚠️ Please allow pop-ups in your browser to view/print the Answer Key.");
-                return;
-            }
+            var win = null;
+            try { win = window.open("", "_blank"); } catch (e) { win = null; }
             var escapeHtml = function(str) {
                 return String(str || "")
                     .replace(/&/g, "&amp;")
@@ -4889,9 +4923,20 @@
                 "<button class='print-btn' onclick='window.print()'>🖨️ Print / Save as PDF</button></div>" +
                 bodyHtml +
                 "</body></html>";
-            win.document.open();
-            win.document.write(fullDoc);
-            win.document.close();
+            if (win) {
+                win.document.open();
+                win.document.write(fullDoc);
+                win.document.close();
+            } else {
+                var blobKey = new Blob([fullDoc], { type: "text/html;charset=utf-8" });
+                var urlKey = URL.createObjectURL(blobKey);
+                var linkKey = document.createElement("a");
+                linkKey.href = urlKey;
+                linkKey.download = "tajweed_full_answer_key.html";
+                linkKey.click();
+                URL.revokeObjectURL(urlKey);
+                showAdminAlert("📥 Pop-up blocked by iframe — downloaded Answer Key HTML file instead!");
+            }
         } else if (action === "trigger-import") {
             document.getElementById("import-file-input").click();
         } else if (action === "import-pasted-json") {
@@ -5023,7 +5068,7 @@
         else if (currentPathName === 'advanced') timeLimit = parseInt(localStorage.getItem("tajweed_adv_time") || "30", 10);
         else timeLimit = parseInt(localStorage.getItem("tajweed_exp_time") || "40", 10);
 
-        var startEpoch = (typeof customStartMs === "number" && customStartMs > 0) ? customStartMs : Date.now();
+        var startEpoch = (typeof customStartMs === "number" && customStartMs > 0) ? customStartMs : getSyncedNow();
         timerEndAtMs = startEpoch + (timeLimit * 1000);
         timeLeft = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
 
@@ -5035,7 +5080,7 @@
         var lastTickSecond = timeLeft;
 
         function updateHostTimer() {
-            var remainingMs = timerEndAtMs - Date.now();
+            var remainingMs = timerEndAtMs - getSyncedNow();
             var nextTimeLeft = Math.max(0, Math.ceil(remainingMs / 1000));
             timeLeft = nextTimeLeft;
             display.textContent = "⏱️ " + timeLeft + "s";
@@ -5112,7 +5157,7 @@
         var qData = activePath[currentQuestion];
         var isFinalQuestion = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
 
-        var roundStartEpochMs = Date.now();
+        var roundStartEpochMs = getSyncedNow();
         if (selectedPlayMode === "live") {
             document.getElementById("turn-banner").textContent = isTieBreakerRound
                 ? "⚔️ SUDDEN-DEATH TIE-BREAKER! Fastest Correct Team Wins! / جولة كسر التعادل الحاسمة"
@@ -5544,10 +5589,16 @@
         ctx.font = "bold 44px Georgia, serif";
         ctx.fillText("TAJWEED HALAQAH CHALLENGE", 600, 145);
 
-        // Bilingual Subtitle (Explicitly load Amiri for Arabic segment)
+        // Bilingual Subtitle rendered on separate lines for clean RTL shaping across all browsers
         ctx.fillStyle = "#b45309";
-        ctx.font = "bold 28px 'Amiri', Georgia, serif";
-        ctx.fillText("Certificate of Achievement  •  شهادة تقدير وإتقان", 600, 198);
+        ctx.direction = "ltr";
+        ctx.font = "bold 26px Georgia, serif";
+        ctx.fillText("Certificate of Achievement", 600, 192);
+
+        ctx.direction = "rtl";
+        ctx.font = "bold 32px 'Amiri', 'Scheherazade New', serif";
+        ctx.fillText("شهادة تقدير وإتقان", 600, 232);
+        ctx.direction = "ltr";
 
         ctx.fillStyle = "#475569";
         ctx.font = "24px sans-serif";
@@ -6179,7 +6230,7 @@
         liveRoomCode = null;
         playerRoomCode = null;
         roomLimitAudioReplays = false;
-        try { husaryPreloadAudio.src = ""; } catch (e) {}
+        try { husaryPreloadAudio.removeAttribute("src"); husaryPreloadAudio.load(); } catch (e) {}
         var restartLifelineEl = document.getElementById("host-live-lifeline-status");
         if (restartLifelineEl) {
             restartLifelineEl.textContent = "";
