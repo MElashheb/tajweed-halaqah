@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.3</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.4</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1598,13 +1598,13 @@
             },
             {
                 topic: "Noon Sakinah: Idgham / الإدغام بغنة",
-                qEn: "Which letters form the group of Idgham with Ghunnah (Yar-mun)?",
-                qAr: "ما هي حروف الإدغام بغنة (كلمة يَرْمُونَ)؟",
+                qEn: "Which are the letters of Idgham with Ghunnah ?",
+                qAr: "ما هي حروف الإدغام بغنة ؟",
                 options: [
-                    { en: "Yaa, Noon, Meem, Waw", ar: "الياء والنون والميم والواو" },
-                    { en: "Lam and Raa", ar: "اللام والراء" },
-                    { en: "Hamza, Ha, Ain, Hha", ar: "الهمزة والهاء والعين والحاء" },
-                    { en: "Baa exclusively", ar: "الباء وحدها" }
+                    { en: "ي ، ن ، م ، و", ar: "ي ، ن ، م ، و" },
+                    { en: "ل ، ر: "ل ، ر" },
+                    { en: "ء ، هـ ، ع ، ح ، غ ، خ", ar: "ء ، هـ ، ع ، ح ، غ ، خ" },
+                    { en: "ب", ar: "ب" }
                 ],
                 correct: 0,
                 explanation: "Yar-mun (Yaa, Noon, Meem, Waw) letters make up Idgham with Ghunnah. / حروف الإدغام بغنة هي المجموعة في كلمة (يرمن)."
@@ -5497,7 +5497,11 @@
         URL.revokeObjectURL(url);
     }
 
-    function downloadCertificatePng(recipientName, subtitleText, scoreText, badgesArr) {
+ function downloadCertificatePng(recipientName, subtitleText, scoreText, badgesArr) {
+    var cleanName = (recipientName || "Halaqah Participant").trim();
+    var hasArabicName = /[\u0600-\u06FF]/.test(cleanName);
+
+    function renderAndExport() {
         var canvas = document.createElement("canvas");
         canvas.width = 1200;
         canvas.height = 850;
@@ -5517,21 +5521,34 @@
         ctx.strokeRect(54, 54, 1092, 742);
 
         ctx.textAlign = "center";
+        ctx.direction = "ltr";
+
         ctx.fillStyle = "#1b4332";
         ctx.font = "bold 44px Georgia, serif";
         ctx.fillText("TAJWEED HALAQAH CHALLENGE", 600, 145);
 
+        // Bilingual Subtitle (Explicitly load Amiri for Arabic segment)
         ctx.fillStyle = "#b45309";
-        ctx.font = "bold 28px Georgia, serif";
+        ctx.font = "bold 28px 'Amiri', Georgia, serif";
         ctx.fillText("Certificate of Achievement  •  شهادة تقدير وإتقان", 600, 198);
 
         ctx.fillStyle = "#475569";
         ctx.font = "24px sans-serif";
         ctx.fillText("This certificate is proudly awarded to", 600, 272);
 
+        // Recipient Name (Switch to RTL & Amiri if Arabic characters are present)
         ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 54px Georgia, serif";
-        ctx.fillText(recipientName || "Halaqah Participant", 600, 352);
+        if (hasArabicName) {
+            ctx.direction = "rtl";
+            ctx.font = "bold 58px 'Amiri', 'Scheherazade New', serif";
+        } else {
+            ctx.direction = "ltr";
+            ctx.font = "bold 54px Georgia, serif";
+        }
+        ctx.fillText(cleanName, 600, 352);
+
+        // Reset direction to LTR for remaining English lines
+        ctx.direction = "ltr";
 
         ctx.strokeStyle = "#cbd5e1";
         ctx.lineWidth = 2;
@@ -5548,7 +5565,6 @@
         ctx.font = "bold 32px sans-serif";
         ctx.fillText(scoreText || "", 600, 495);
 
-        ctx.direction = "ltr";
         if (Array.isArray(badgesArr) && badgesArr.length > 0) {
             ctx.fillStyle = "#92400e";
             ctx.font = "bold 20px sans-serif";
@@ -5567,12 +5583,24 @@
         ctx.font = "20px sans-serif";
         ctx.fillText("Issued on " + new Date().toLocaleDateString() + "  •  Tajweed Halaqah Edition", 600, 725);
 
-        var safeFile = (recipientName || "certificate").replace(/[^a-z0-9]/gi, "_").toLowerCase();
+        // Preserve Arabic characters in filename instead of stripping them to underscores
+        var safeFile = cleanName.replace(/[^\w\u0600-\u06FF]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "certificate";
         var link = document.createElement("a");
         link.download = "tajweed-certificate-" + safeFile + ".png";
         link.href = canvas.toDataURL("image/png");
         link.click();
     }
+
+    // Ensure Amiri font is loaded in memory before rendering the canvas
+    if (document.fonts && document.fonts.load) {
+        Promise.all([
+            document.fonts.load("bold 58px 'Amiri'"),
+            document.fonts.load("bold 28px 'Amiri'")
+        ]).then(renderAndExport).catch(renderAndExport);
+    } else {
+        renderAndExport();
+    }
+}
 
     function triggerHostCertificateDownload() {
         var recipient = "";
