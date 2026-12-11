@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.8</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.9</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1048,9 +1048,10 @@
     var isFirebaseReady = false;
     var cloudCustomQuestions = { easy: [], advanced: [], expert: [] };
 
-    function initFirebaseFromConfig(cfg) {
+    function initFirebaseFromConfig(cfg, onComplete) {
         if (!cfg || !cfg.databaseURL || !cfg.apiKey) {
             isFirebaseReady = false;
+            if (typeof onComplete === "function") onComplete(false);
             return false;
         }
         try {
@@ -1058,8 +1059,14 @@
                 var existingApp = firebase.app();
                 if (existingApp && existingApp.options && existingApp.options.databaseURL !== cfg.databaseURL) {
                     existingApp.delete().then(function() {
-                        initFirebaseFromConfig(cfg);
+                        var reinitOk = initFirebaseFromConfig(cfg);
                         updateFirebaseStatusBadges();
+                        if (typeof onComplete === "function") onComplete(reinitOk);
+                    }).catch(function(delErr) {
+                        console.error("Firebase app switch error:", delErr);
+                        isFirebaseReady = false;
+                        updateFirebaseStatusBadges();
+                        if (typeof onComplete === "function") onComplete(false);
                     });
                     return true;
                 }
@@ -1072,7 +1079,7 @@
                 firebaseAuth.onAuthStateChanged(function(user) {
                     var userLabel = document.getElementById("admin-logged-in-user");
                     if (userLabel) {
-                        userLabel.textContent = user ? ("✅ " + (user.email || user.displayName || "Authenticated")) : "Not signed in";
+                        userLabel.textContent = (user && !user.isAnonymous) ? ("✅ " + (user.email || user.displayName || "Authenticated")) : "Not signed in";
                     }
                 });
             }
@@ -1087,10 +1094,12 @@
                 });
             } catch (offErr) {}
             subscribeToCloudCustomQuestions();
+            if (typeof onComplete === "function") onComplete(true);
             return true;
         } catch (err) {
             console.error("Firebase init error:", err);
             isFirebaseReady = false;
+            if (typeof onComplete === "function") onComplete(false);
             return false;
         }
     }
@@ -1159,6 +1168,7 @@
     var currentPlayerHusaryCode = null;
     var husaryPlayCountThisRound = 0;
     var husaryPendingCountThisPlay = false;
+    var husaryAttemptCounted = false;
 
     function preloadNextHusaryAyah() {
         if (!Array.isArray(activePath)) return;
@@ -1231,12 +1241,17 @@
         setHusaryButtonsState("idle");
         refreshHusaryReplayButtons();
     };
-    husaryAudioPlayer.onerror = function() {
-        if (isAudioReplayLimitEnabled() && husaryPlayCountThisRound > 0) {
+    function rollbackHusaryPlayCountIfNeeded() {
+        if (husaryAttemptCounted && isAudioReplayLimitEnabled() && husaryPlayCountThisRound > 0) {
             husaryPlayCountThisRound--;
             persistReplayCountToStorage();
         }
+        husaryAttemptCounted = false;
         husaryPendingCountThisPlay = false;
+    }
+
+    husaryAudioPlayer.onerror = function() {
+        rollbackHusaryPlayCountIfNeeded();
         setHusaryButtonsState("idle");
         refreshHusaryReplayButtons();
     };
@@ -1282,10 +1297,12 @@
             return;
         }
         stopHusaryAudio();
+        husaryAttemptCounted = false;
         husaryPendingCountThisPlay = Boolean(countTowardsLimit);
         if (husaryPendingCountThisPlay) {
             husaryPlayCountThisRound++;
             persistReplayCountToStorage();
+            husaryAttemptCounted = true;
             husaryPendingCountThisPlay = false;
         }
         if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -1296,11 +1313,7 @@
         husaryAudioPlayer.play().catch(function(err) {
             if (err && err.name === "AbortError") return;
             console.warn("Al-Husary stream fallback to TTS:", err);
-            if (isAudioReplayLimitEnabled() && husaryPlayCountThisRound > 0) {
-                husaryPlayCountThisRound--;
-                persistReplayCountToStorage();
-            }
-            husaryPendingCountThisPlay = false;
+            rollbackHusaryPlayCountIfNeeded();
             setHusaryButtonsState("idle");
             refreshHusaryReplayButtons();
             if (fallbackArabicText) speakArabic(fallbackArabicText);
@@ -2801,6 +2814,7 @@
     var liveRoundResolved = false;
     var lastEvaluatedQIndex = -1;
     var autoAdvanceTimeout = null;
+    var roomCleanupTimeout = null;
     var indivPlayersMap = {};
 
     // Player Client State
@@ -2873,6 +2887,8 @@
             playerRoomRef = null;
         }
         clearInterval(autoAdvanceTimeout);
+        clearTimeout(roomCleanupTimeout);
+        roomCleanupTimeout = null;
         clearInterval(playerTimerInterval);
     }
 
@@ -3257,7 +3273,9 @@
         clearInterval(timerInterval);
 
         var qData = activePath[currentQuestion];
-        var buttons = document.querySelectorAll(".opt-btn");
+        var buttons = (qData.type === "spot-word")
+            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
+            : document.querySelectorAll("#options .opt-btn");
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
 
         var t1Correct = ans1 && ans1.choice === qData.correct;
@@ -3350,7 +3368,9 @@
         clearInterval(timerInterval);
 
         var qData = activePath[currentQuestion];
-        var buttons = document.querySelectorAll(".opt-btn");
+        var buttons = (qData.type === "spot-word")
+            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
+            : document.querySelectorAll("#options .opt-btn");
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
 
         var correctList = [];
@@ -4669,7 +4689,7 @@
             if (selectedPlayMode !== "local" || !lifelines[activeTeam].extraTime) return;
             timerEndAtMs += 15000;
             timeLimit += 15;
-            timeLeft = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
+            timeLeft = Math.max(0, Math.ceil((timerEndAtMs - getSyncedNow()) / 1000));
             document.getElementById("timer-display").textContent = "⏱️ " + timeLeft + "s";
             document.getElementById("timer-display").classList.remove("timer-danger");
             document.getElementById("timer-bar").style.background = "#2d6a4f";
@@ -4814,10 +4834,11 @@
                     return;
                 }
                 localStorage.setItem("tajweed_firebase_config", JSON.stringify(parsed));
-                var ok = initFirebaseFromConfig(parsed);
-                updateFirebaseStatusBadges();
-                if (ok) showAdminAlert("🔥 Firebase Connected Successfully!");
-                else alert("Could not initialize Firebase with the provided JSON.");
+                initFirebaseFromConfig(parsed, function(ok) {
+                    updateFirebaseStatusBadges();
+                    if (ok) showAdminAlert("🔥 Firebase Connected Successfully!");
+                    else alert("Could not initialize Firebase with the provided JSON.");
+                });
             } catch (err) {
                 alert("Invalid JSON format. Please paste the exact firebaseConfig object.");
             }
@@ -5083,7 +5104,7 @@
 
         var startEpoch = (typeof customStartMs === "number" && customStartMs > 0) ? customStartMs : getSyncedNow();
         timerEndAtMs = startEpoch + (timeLimit * 1000);
-        timeLeft = Math.max(0, Math.ceil((timerEndAtMs - Date.now()) / 1000));
+        timeLeft = Math.max(0, Math.ceil((timerEndAtMs - getSyncedNow()) / 1000));
 
         var display = document.getElementById("timer-display");
         var bar = document.getElementById("timer-bar");
@@ -6215,7 +6236,8 @@
                 students: indivPlayersMap
             });
             // Remove finished room from Firebase 60 seconds after students view final scores
-            setTimeout(function() {
+            clearTimeout(roomCleanupTimeout);
+            roomCleanupTimeout = setTimeout(function() {
                 roomToClean.remove();
             }, 60000);
         }
