@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v13.0</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v13.1</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -537,6 +537,10 @@
         <!-- Player Join Screen (Student Phone / Breakout Room Captain / Individual Student) -->
         <div id="player-join-container">
             <h3 style="color:#1b4332; margin-top:0;">📱 Join Live Tajweed Room / الانضمام لغرفة المسابقة</h3>
+            <div id="player-disconnect-banner" style="display:none; background:#fee2e2; border:2px solid #dc2626; color:#991b1b; padding:12px; border-radius:8px; margin-bottom:14px; text-align:left; font-size:0.92em;">
+                <strong id="player-disconnect-title" style="display:block; margin-bottom:4px;"></strong>
+                <span id="player-disconnect-msg"></span>
+            </div>
             <p style="color:#64748b; font-size:0.92em;">Enter the 4-digit Room Code shown by your teacher:</p>
             
             <div class="input-group">
@@ -661,7 +665,10 @@
 
             <div class="controls">
                 <span id="progress" class="progress-text">Question 1 of 10</span>
-                <button type="button" id="next-btn" data-action="next">Next Question / السؤال التالي →</button>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" id="cancel-match-btn" class="btn-danger-sm" data-action="restart" style="padding:10px 14px;">✖ Cancel Match / إلغاء</button>
+                    <button type="button" id="next-btn" data-action="next">Next Question / السؤال التالي →</button>
+                </div>
             </div>
         </div>
 
@@ -3306,6 +3313,81 @@
         return;
     }
 
+    var playerSawFinishedState = false;
+
+    function cancelLiveRoomAndNotify() {
+        if (!liveRoomRef) return;
+        var refToClose = liveRoomRef;
+        liveRoomRef = null;
+        try {
+            refToClose.child("players").off();
+            refToClose.child("students").off();
+            refToClose.child("answers").off();
+            refToClose.child("lifelines").off();
+            refToClose.off();
+            refToClose.update({
+                status: "canceled",
+                canceledAt: firebase.database.ServerValue.TIMESTAMP
+            }).then(function() {
+                setTimeout(function() {
+                    refToClose.remove().catch(function() {});
+                }, 4000);
+            }).catch(function() {
+                refToClose.remove().catch(function() {});
+            });
+        } catch (e) {}
+    }
+
+    function handlePlayerDisconnectedScreen(titleText, bodyText) {
+        clearInterval(playerTimerInterval);
+        stopHusaryAudio();
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+
+        if (playerRoomCode) {
+            try { sessionStorage.removeItem("tajweed_stu_id_" + playerRoomCode); } catch (e) {}
+        }
+
+        cleanupFirebaseListeners();
+        playerRoomCode = null;
+        playerStudentId = null;
+        playerCurrentQIndex = -1;
+        playerHasAnsweredCurrent = false;
+        playerLatestQuestion = null;
+        playerLastRenderedOptionsSig = "";
+        playerSawFinishedState = false;
+
+        try {
+            window.history.replaceState({}, document.title, window.location.pathname);
+        } catch (e) {}
+
+        document.getElementById("admin-panel").style.display = "none";
+        document.getElementById("game-view-container").style.display = "block";
+        document.getElementById("menu-container").style.display = "none";
+        document.getElementById("setup-container").style.display = "none";
+        document.getElementById("lobby-container").style.display = "none";
+        document.getElementById("quiz-container").style.display = "none";
+        document.getElementById("summary-container").style.display = "none";
+        document.getElementById("live-stats").style.display = "none";
+        document.getElementById("lifeline-bar").style.display = "none";
+        document.getElementById("timer-bar-container").style.display = "none";
+        document.getElementById("player-question-area").style.display = "none";
+        document.getElementById("player-game-container").style.display = "none";
+
+        var joinInput = document.getElementById("join-room-code-input");
+        if (joinInput) joinInput.value = "";
+
+        var banner = document.getElementById("player-disconnect-banner");
+        var titleEl = document.getElementById("player-disconnect-title");
+        var msgEl = document.getElementById("player-disconnect-msg");
+        if (banner && titleEl && msgEl) {
+            titleEl.textContent = titleText;
+            msgEl.textContent = bodyText;
+            banner.style.display = "block";
+        }
+
+        document.getElementById("player-join-container").style.display = "block";
+    }
+
     function finishCreatingLiveLobby() {
         indivPlayersMap = {};
 
@@ -3340,7 +3422,7 @@
         }
 
         liveRoomRef.set({
-		    hostUid: (firebaseAuth && firebaseAuth.currentUser) ? firebaseAuth.currentUser.uid : null,
+            hostUid: (firebaseAuth && firebaseAuth.currentUser) ? firebaseAuth.currentUser.uid : null,
             status: "lobby",
             roomMode: selectedPlayMode,
             levelName: currentPathName,
@@ -3356,6 +3438,7 @@
             players: { team1: false, team2: false },
             lifelines: { team1: { fiftyFifty: true, usedOnQ: -1 }, team2: { fiftyFifty: true, usedOnQ: -1 } },
             students: {},
+            kicked: {},
             answers: {},
             createdAt: firebase.database.ServerValue.TIMESTAMP
         });
@@ -3369,13 +3452,23 @@
         if (!isIndiv) {
             liveRoomRef.child("players").on("value", function(snap) {
                 var p = snap.val() || {};
+                var t1Status = document.getElementById("lobby-t1-status");
+                var t2Status = document.getElementById("lobby-t2-status");
+
                 if (p.team1) {
                     document.getElementById("lobby-t1-card").classList.add("connected");
-                    document.getElementById("lobby-t1-status").textContent = "✅ Team 1 Captain Connected!";
+                    t1Status.innerHTML = "✅ Team 1 Captain Connected! <button type='button' class='lobby-kick-btn' data-action='kick-lobby-team' data-team='1' title='Remove Team 1 Captain'>✖</button>";
+                } else {
+                    document.getElementById("lobby-t1-card").classList.remove("connected");
+                    t1Status.textContent = "⏳ Waiting for Captain to join...";
                 }
+
                 if (p.team2) {
                     document.getElementById("lobby-t2-card").classList.add("connected");
-                    document.getElementById("lobby-t2-status").textContent = "✅ Team 2 Captain Connected!";
+                    t2Status.innerHTML = "✅ Team 2 Captain Connected! <button type='button' class='lobby-kick-btn' data-action='kick-lobby-team' data-team='2' title='Remove Team 2 Captain'>✖</button>";
+                } else {
+                    document.getElementById("lobby-t2-card").classList.remove("connected");
+                    t2Status.textContent = "⏳ Waiting for Captain to join...";
                 }
             });
         } else {
@@ -3487,6 +3580,11 @@
         } else {
             liveRoomRef.child("students").on("value", function(sSnap) {
                 var latestStudents = sSnap.val() || {};
+                Object.keys(indivPlayersMap).forEach(function(existingId) {
+                    if (!latestStudents[existingId]) {
+                        delete indivPlayersMap[existingId];
+                    }
+                });
                 Object.keys(latestStudents).forEach(function(sId) {
                     if (!indivPlayersMap[sId]) {
                         indivPlayersMap[sId] = latestStudents[sId];
@@ -3868,100 +3966,133 @@
             return;
         }
 
+        var disconnectBanner = document.getElementById("player-disconnect-banner");
+        if (disconnectBanner) disconnectBanner.style.display = "none";
+
         cleanupFirebaseListeners();
         playerRoomCode = code;
         playerCurrentQIndex = -1;
+        playerSawFinishedState = false;
 
         ensureFirebaseAnonAuth().then(function() {
-        playerRoomRef = firebaseDb.ref("rooms/" + code);
+            playerRoomRef = firebaseDb.ref("rooms/" + code);
 
-        playerRoomRef.once("value", function(snap) {
-            if (!snap.exists()) {
-                alert("Room " + code + " not found! Check the code with your teacher.");
-                return;
-            }
-            var roomVal = snap.val();
-            if (roomVal.roomMode === "individual") {
-                var storageKey = "tajweed_stu_id_" + code;
-                var savedStudentId = sessionStorage.getItem(storageKey);
-                var existingStudent = (savedStudentId && roomVal.students && roomVal.students[savedStudentId])
-                    ? roomVal.students[savedStudentId]
-                    : null;
-
-                if (!existingStudent && enteredName && roomVal.students) {
-                    var normalizedEntered = enteredName.toLowerCase();
-                    var matchedKey = Object.keys(roomVal.students).find(function(k) {
-                        var st = roomVal.students[k];
-                        return st && st.name && st.name.trim().toLowerCase() === normalizedEntered;
-                    });
-                    if (matchedKey) {
-                        savedStudentId = matchedKey;
-                        existingStudent = roomVal.students[matchedKey];
-                        sessionStorage.setItem(storageKey, savedStudentId);
-                    }
+            playerRoomRef.once("value", function(snap) {
+                if (!snap.exists()) {
+                    alert("Room " + code + " not found or was canceled! Check the code with your teacher.");
+                    return;
+                }
+                var roomVal = snap.val();
+                if (roomVal.status === "canceled") {
+                    alert("This game room was canceled by the teacher. / تم إلغاء هذه الغرفة بواسطة المعلم.");
+                    return;
                 }
 
-                if (existingStudent) {
-                    playerRole = "individual";
-                    playerStudentId = savedStudentId;
-                    playerStudentName = enteredName || existingStudent.name;
-                    if (enteredName && enteredName !== existingStudent.name) {
-                        playerRoomRef.child("students/" + playerStudentId + "/name").set(enteredName);
+                if (roomVal.roomMode === "individual") {
+                    var storageKey = "tajweed_stu_id_" + code;
+                    var savedStudentId = sessionStorage.getItem(storageKey);
+                    if (savedStudentId && roomVal.kicked && roomVal.kicked[savedStudentId]) {
+                        sessionStorage.removeItem(storageKey);
+                        savedStudentId = null;
+                    }
+
+                    var existingStudent = (savedStudentId && roomVal.students && roomVal.students[savedStudentId])
+                        ? roomVal.students[savedStudentId]
+                        : null;
+
+                    if (!existingStudent && enteredName && roomVal.students) {
+                        var normalizedEntered = enteredName.toLowerCase();
+                        var matchedKey = Object.keys(roomVal.students).find(function(k) {
+                            var st = roomVal.students[k];
+                            var isKickedKey = roomVal.kicked && roomVal.kicked[k];
+                            return !isKickedKey && st && st.name && st.name.trim().toLowerCase() === normalizedEntered;
+                        });
+                        if (matchedKey) {
+                            savedStudentId = matchedKey;
+                            existingStudent = roomVal.students[matchedKey];
+                            sessionStorage.setItem(storageKey, savedStudentId);
+                        }
+                    }
+
+                    if (existingStudent) {
+                        playerRole = "individual";
+                        playerStudentId = savedStudentId;
+                        playerStudentName = enteredName || existingStudent.name;
+                        if (enteredName && enteredName !== existingStudent.name) {
+                            playerRoomRef.child("students/" + playerStudentId + "/name").set(enteredName);
+                        }
+                    } else {
+                        if (!enteredName) {
+                            alert("This is an Individual Student Room. Please enter your name! / أدخل اسمك للمتابعة");
+                            document.getElementById("join-team-group").style.display = "none";
+                            document.getElementById("join-student-name-group").style.display = "block";
+                            document.getElementById("join-student-name-input").focus();
+                            return;
+                        }
+                        playerRole = "individual";
+                        playerStudentName = enteredName;
+                        playerStudentId = "stu_" + Math.random().toString(36).substr(2, 8);
+                        sessionStorage.setItem(storageKey, playerStudentId);
+
+                        playerRoomRef.child("students/" + playerStudentId).set({
+                            name: playerStudentName,
+                            score: 0,
+                            streak: 0,
+                            maxStreak: 0
+                        });
                     }
                 } else {
-                    if (!enteredName) {
-                        alert("This is an Individual Student Room. Please enter your name! / أدخل اسمك للمتابعة");
-                        document.getElementById("join-team-group").style.display = "none";
-                        document.getElementById("join-student-name-group").style.display = "block";
-                        document.getElementById("join-student-name-input").focus();
+                    if (roomVal.players && roomVal.players["team" + teamNum]) {
+                        var takeOver = confirm("Team " + teamNum + " already has a connected captain. Take over this team slot?");
+                        if (!takeOver) return;
+                    }
+                    playerRole = "team";
+                    playerTeamNumber = teamNum;
+                    playerRoomRef.child("kicked/team" + teamNum).remove();
+                    playerRoomRef.child("players/team" + teamNum).set(true);
+                }
+
+                document.getElementById("player-join-container").style.display = "none";
+                document.getElementById("player-game-container").style.display = "block";
+                try {
+                    var joinQuery = playerRole === "individual"
+                        ? ("?room=" + encodeURIComponent(code) + "&mode=individual")
+                        : ("?room=" + encodeURIComponent(code) + "&team=" + playerTeamNumber);
+                    window.history.replaceState({}, document.title, window.location.pathname + joinQuery);
+                } catch (e) {}
+
+                playerRoomRef.on("value", function(roomSnap) {
+                    var room = roomSnap.val();
+                    if (!room) {
+                        if (playerSawFinishedState) return;
+                        handlePlayerDisconnectedScreen(
+                            "🚫 Game Canceled / تم إلغاء المسابقة",
+                            "The teacher closed or canceled this game room. / قام المعلم بإغلاق أو إلغاء هذه الغرفة."
+                        );
                         return;
                     }
-                    playerRole = "individual";
-                    playerStudentName = enteredName;
-                    playerStudentId = "stu_" + Math.random().toString(36).substr(2, 8);
-                    sessionStorage.setItem(storageKey, playerStudentId);
-
-                    playerRoomRef.child("students/" + playerStudentId).set({
-                        name: playerStudentName,
-                        score: 0,
-                        streak: 0,
-                        maxStreak: 0
-                    });
-                }
-            } else {
-                if (roomVal.players && roomVal.players["team" + teamNum]) {
-                    var takeOver = confirm("Team " + teamNum + " already has a connected captain. Take over this team slot?");
-                    if (!takeOver) return;
-                }
-                playerRole = "team";
-                playerTeamNumber = teamNum;
-                playerRoomRef.child("players/team" + teamNum).set(true);
-            }
-
-            document.getElementById("player-join-container").style.display = "none";
-            document.getElementById("player-game-container").style.display = "block";
-            try {
-                var joinQuery = playerRole === "individual"
-                    ? ("?room=" + encodeURIComponent(code) + "&mode=individual")
-                    : ("?room=" + encodeURIComponent(code) + "&team=" + playerTeamNumber);
-                window.history.replaceState({}, document.title, window.location.pathname + joinQuery);
-            } catch (e) {}
-
-            playerRoomRef.on("value", function(roomSnap) {
-                var room = roomSnap.val();
-                if (!room) return;
-                renderPlayerRoomState(room);
+                    renderPlayerRoomState(room);
+                });
             });
-        });
         });
     }
 
     function renderPlayerRoomState(room) {
-        if (playerRole === "individual" && playerStudentId && room.kicked && room.kicked[playerStudentId]) {
-            cleanupFirebaseListeners();
-            alert("You were removed from the lobby by the host. / تم إزالتك من غرفة الانتظار بواسطة المعلم.");
-            document.getElementById("player-view-container").style.display = "none";
-            document.getElementById("player-join-container").style.display = "block";
+        if (room.status === "canceled") {
+            handlePlayerDisconnectedScreen(
+                "🚫 Game Canceled / تم إلغاء المسابقة",
+                "The teacher canceled this match. Enter a new Room Code when ready. / قام المعلم بإلغاء المسابقة."
+            );
+            return;
+        }
+
+        var isKickedStudent = (playerRole === "individual" && playerStudentId && room.kicked && room.kicked[playerStudentId]);
+        var isKickedTeam = (playerRole === "team" && room.kicked && room.kicked["team" + playerTeamNumber]);
+        if (isKickedStudent || isKickedTeam) {
+            handlePlayerDisconnectedScreen(
+                "🚫 Removed by Teacher / تم إزالتك من الغرفة",
+                "You were removed from the room by the host. / تم إزالتك من غرفة الانتظار بواسطة المعلم."
+            );
             return;
         }
         roomLimitAudioReplays = Boolean(room.limitAudioReplays);
@@ -4237,6 +4368,7 @@
                 res.explanation
             );
         } else if (room.status === "finished") {
+            playerSawFinishedState = true;
             clearInterval(playerTimerInterval);
             qArea.style.display = "none";
             waitBox.style.display = "block";
@@ -5212,6 +5344,14 @@
             if (liveRoomRef && kickId) {
                 liveRoomRef.child("kicked/" + kickId).set(true);
                 liveRoomRef.child("students/" + kickId).remove();
+                liveRoomRef.child("answers/" + kickId).remove();
+            }
+        } else if (action === "kick-lobby-team") {
+            var kickTeamNum = target.getAttribute("data-team");
+            if (liveRoomRef && kickTeamNum) {
+                liveRoomRef.child("kicked/team" + kickTeamNum).set(true);
+                liveRoomRef.child("players/team" + kickTeamNum).set(false);
+                liveRoomRef.child("answers/team" + kickTeamNum).remove();
             }
         } else if (action === "set-admin-qtype") {
             setAdminQuestionType(target.getAttribute("data-qtype") || "mcq");
@@ -6714,14 +6854,10 @@
         clearInterval(timerInterval);
         clearInterval(autoAdvanceTimeout);
         isTieBreakerRound = false;
+        isTransferPhase = false;
         reserveTieBreakerPool = [];
         lastEvaluatedQIndex = -1;
-        if (liveRoomRef) {
-            try {
-
-                liveRoomRef.remove();
-            } catch (e) {}
-        }
+        cancelLiveRoomAndNotify();
         cleanupFirebaseListeners();
         liveRoomCode = null;
         playerRoomCode = null;
@@ -6732,6 +6868,10 @@
             restartLifelineEl.textContent = "";
             restartLifelineEl.style.display = "none";
         }
+        var roomPillEl = document.getElementById("host-room-pill");
+        if (roomPillEl) roomPillEl.style.display = "none";
+        var indivPodiumEl = document.getElementById("host-indiv-podium");
+        if (indivPodiumEl) indivPodiumEl.style.display = "none";
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         if (window.location.search) {
             try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
