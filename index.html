@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.9</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v13.0</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -278,6 +278,41 @@
         .analytics-table { width: 100%; border-collapse: collapse; font-size: 0.85em; background: #fff; border-radius: 6px; overflow: hidden; }
         .analytics-table th { background: #e2e8f0; color: #334155; padding: 8px; text-align: left; }
         .analytics-table td { padding: 8px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
+
+        /* v13.0: Interactive Makharij Diagram */
+        .makharij-box { display: none; margin: 12px 0 16px 0; padding: 14px; background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 12px; text-align: center; }
+        .makharij-svg-wrap { max-width: 420px; margin: 0 auto 12px auto; }
+        .makharij-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 2px 6px rgba(15,23,42,0.08)); }
+        .makharij-svg-zone { cursor: pointer; transition: opacity 0.2s, transform 0.15s; }
+        .makharij-svg-zone:hover ellipse, .makharij-svg-zone:hover rect { fill: #bae6fd; stroke: #0369a1; stroke-width: 2.5; }
+        .makharij-svg-zone.zone-selected ellipse, .makharij-svg-zone.zone-selected rect { fill: #dbeafe !important; stroke: #2563eb !important; stroke-width: 3 !important; }
+        .makharij-svg-zone.zone-correct ellipse, .makharij-svg-zone.zone-correct rect { fill: #bbf7d0 !important; stroke: #16a34a !important; stroke-width: 3 !important; }
+        .makharij-svg-zone.zone-wrong ellipse, .makharij-svg-zone.zone-wrong rect { fill: #fecaca !important; stroke: #dc2626 !important; stroke-width: 3 !important; }
+        .makharij-zones-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+        .makharij-zone-btn { padding: 10px 10px; border: 2px solid #cbd5e1; border-radius: 10px; background: #ffffff; cursor: pointer; font-weight: 700; font-size: 0.9em; color: #0f172a; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .makharij-zone-btn:hover:not(:disabled) { border-color: #0284c7; background: #f0f9ff; transform: translateY(-1px); }
+        .makharij-zone-btn:disabled { cursor: default; opacity: 0.92; }
+        .makharij-zone-btn .mz-ar { font-family: 'Amiri', serif; font-size: 1.25em; color: #0f766e; }
+        .makharij-zone-btn.makharij-correct { background: #d4edda !important; border-color: #28a745 !important; color: #14532d !important; }
+        .makharij-zone-btn.makharij-wrong { background: #f8d7da !important; border-color: #dc3545 !important; color: #7f1d1d !important; }
+        .makharij-zone-btn.makharij-selected { background: #dbeafe !important; border-color: #2563eb !important; }
+
+        /* v13.0: Lobby Player Moderation */
+        .lobby-kick-btn { margin-left: 6px; border: none; background: rgba(220, 38, 38, 0.12); color: #b91c1c; border-radius: 50%; width: 20px; height: 20px; line-height: 18px; font-size: 0.72em; font-weight: bold; cursor: pointer; padding: 0; vertical-align: middle; transition: background 0.15s, color 0.15s; }
+        .lobby-kick-btn:hover { background: #dc2626; color: #ffffff; }
+
+        /* v13.0: Admin Question Type Toggle, Spot Builder & Edit Button */
+        .qtype-toggle-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+        .qtype-toggle-btn { flex: 1; min-width: 170px; padding: 9px 12px; border: 2px solid #cbd5e1; border-radius: 8px; background: #ffffff; color: #334155; font-weight: 700; cursor: pointer; transition: all 0.15s; }
+        .qtype-toggle-btn.active { border-color: #1b4332; background: #dcfce7; color: #14532d; }
+        .spot-builder-box { display: none; background: #f8fafc; border: 1.5px solid #94a3b8; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+        .spot-builder-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; justify-content: flex-start; }
+        .spot-builder-chip { font-family: 'Amiri', serif; font-size: 1.35em; padding: 6px 14px; border-radius: 10px; border: 2px solid #cbd5e1; background: #ffffff; color: #0f172a; cursor: pointer; transition: all 0.15s; }
+        .spot-builder-chip:hover { border-color: #0284c7; background: #f0f9ff; }
+        .spot-builder-chip.selected { border-color: #16a34a; background: #dcfce7; color: #14532d; font-weight: bold; box-shadow: 0 0 0 2px rgba(22,163,74,0.2); }
+        .btn-edit-sm { background: #0284c7; color: #ffffff; border: none; border-radius: 6px; padding: 5px 10px; font-size: 0.82em; font-weight: bold; cursor: pointer; margin-right: 6px; }
+        .btn-edit-sm:hover { background: #0369a1; }
+        .custom-q-actions { display: flex; gap: 4px; align-items: center; flex-shrink: 0; }
     </style>
 </head>
 <body>
@@ -567,6 +602,7 @@
                     <button type="button" class="nav-btn" id="btn-player-5050" data-action="player-use-5050" style="background:#fef3c7; border-color:#f59e0b; color:#92400e; font-weight:bold;">🎯 Team 50/50 Lifeline (1 Left)</button>
                 </div>
                 <div id="player-ayah-spot-box" class="ayah-spot-box" dir="rtl"></div>
+                <div id="player-makharij-box" class="makharij-box"></div>
                 <div id="player-options" class="options"></div>
                 <div id="player-feedback" class="feedback"></div>
                 <div id="player-progress" class="progress-text" style="margin-top:14px; text-align:center;">Question 1 of 10</div>
@@ -607,6 +643,7 @@
             
             <div id="host-live-lifeline-status" style="display:none; text-align:center; margin-bottom:8px; font-size:0.85em; font-weight:bold; color:#92400e; background:#fef3c7; border:1px solid #fcd34d; border-radius:6px; padding:4px 10px;"></div>
             <div id="host-ayah-spot-box" class="ayah-spot-box" dir="rtl"></div>
+            <div id="host-makharij-box" class="makharij-box"></div>
             <div id="options" class="options"></div>
             
             <div class="post-fail-actions">
@@ -720,6 +757,12 @@
                     <strong style="font-size:0.88em; color:#1b4332; display:block; margin-bottom:8px;">📚 Matches by Difficulty Level</strong>
                     <div id="stat-level-bars"></div>
                 </div>
+            </div>
+
+            <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px;">
+                <strong style="font-size:0.88em; color:#1b4332; display:block; margin-bottom:4px;">🎯 Accuracy by Tajweed Topic (Lowest First — Review Priorities)</strong>
+                <div style="font-size:0.78em; color:#64748b; margin-bottom:8px;">Tracks per-topic accuracy across completed matches to highlight rules that need extra Halaqah practice.</div>
+                <div id="stat-topic-accuracy-bars"><span style="color:#64748b; font-size:0.86em;">Complete a match to populate topic-level accuracy stats.</span></div>
             </div>
 
             <div style="overflow-x:auto;">
@@ -852,25 +895,39 @@
                 <textarea id="q-text-ar" dir="rtl" class="admin-ar-input" placeholder="السؤال بالعربية..."></textarea>
             </div>
             <div class="form-group full">
-                <label class="admin-card-label">Options (English / العربية):</label>
+                <label class="admin-card-label">Question Type / نوع السؤال:</label>
+                <div class="qtype-toggle-row">
+                    <button type="button" id="qtype-btn-mcq" class="qtype-toggle-btn active" data-action="set-admin-qtype" data-qtype="mcq">📝 4-Option MCQ / اختيار من متعدد</button>
+                    <button type="button" id="qtype-btn-spot" class="qtype-toggle-btn" data-action="set-admin-qtype" data-qtype="spot-word">🎯 Spot-the-Rule (Ayah Tap) / حدد الكلمة</button>
+                </div>
             </div>
-            <div class="form-row">
-                <div class="form-group"><input type="text" id="opt-en-0" placeholder="Opt 1 (EN)"></div>
-                <div class="form-group"><input type="text" id="opt-ar-0" dir="rtl" class="admin-ar-input" placeholder="الخيار الأول (AR)"></div>
+            <div id="admin-spot-builder" class="spot-builder-box">
+                <label class="admin-card-label" for="spot-ayah-input">Paste Arabic Ayah (spaces split words) / الصق الآية لتقسيم الكلمات:</label>
+                <input type="text" id="spot-ayah-input" dir="rtl" class="admin-ar-input" placeholder="مثال: قُلْ هُوَ اللَّهُ أَحَدٌ">
+                <div style="font-size:0.82em; color:#475569; margin-top:6px;">Tap the target word students must spot (highlighted in green):</div>
+                <div id="spot-builder-chips" class="spot-builder-chips" dir="rtl"></div>
+                <input type="hidden" id="spot-correct-index" value="-1">
             </div>
-            <div class="form-row">
-                <div class="form-group"><input type="text" id="opt-en-1" placeholder="Opt 2 (EN)"></div>
-                <div class="form-group"><input type="text" id="opt-ar-1" dir="rtl" class="admin-ar-input" placeholder="الخيار الثاني (AR)"></div>
-            </div>
-            <div class="form-row">
-                <div class="form-group"><input type="text" id="opt-en-2" placeholder="Opt 3 (EN)"></div>
-                <div class="form-group"><input type="text" id="opt-ar-2" dir="rtl" class="admin-ar-input" placeholder="الخيار الثالث (AR)"></div>
-            </div>
-            <div class="form-row">
-                <div class="form-group"><input type="text" id="opt-en-3" placeholder="Opt 4 (EN)"></div>
-                <div class="form-group"><input type="text" id="opt-ar-3" dir="rtl" class="admin-ar-input" placeholder="الخيار الرابع (AR)"></div>
-            </div>
-            <div class="form-row">
+            <div id="admin-mcq-options-wrap">
+                <div class="form-group full">
+                    <label class="admin-card-label">Options (English / العربية):</label>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><input type="text" id="opt-en-0" placeholder="Opt 1 (EN)"></div>
+                    <div class="form-group"><input type="text" id="opt-ar-0" dir="rtl" class="admin-ar-input" placeholder="الخيار الأول (AR)"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><input type="text" id="opt-en-1" placeholder="Opt 2 (EN)"></div>
+                    <div class="form-group"><input type="text" id="opt-ar-1" dir="rtl" class="admin-ar-input" placeholder="الخيار الثاني (AR)"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><input type="text" id="opt-en-2" placeholder="Opt 3 (EN)"></div>
+                    <div class="form-group"><input type="text" id="opt-ar-2" dir="rtl" class="admin-ar-input" placeholder="الخيار الثالث (AR)"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><input type="text" id="opt-en-3" placeholder="Opt 4 (EN)"></div>
+                    <div class="form-group"><input type="text" id="opt-ar-3" dir="rtl" class="admin-ar-input" placeholder="الخيار الرابع (AR)"></div>
+                </div>
                 <div class="form-group">
                     <label class="admin-card-label" for="q-correct">Correct Option Index / الخيار الصحيح (0-3):</label>
                     <select id="q-correct">
@@ -880,12 +937,15 @@
                         <option value="3">Option 4 / الخيار الرابع</option>
                     </select>
                 </div>
-                <div class="form-group">
-                    <label class="admin-card-label" for="q-exp">Explanation / التوضيح:</label>
-                    <input type="text" id="q-exp" placeholder="Explanation in EN & AR...">
-                </div>
             </div>
-            <button type="button" class="action-btn" data-action="add-question" style="margin-top:5px;">Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال</button>
+            <div class="form-group full">
+                <label class="admin-card-label" for="q-exp">Explanation / التوضيح:</label>
+                <input type="text" id="q-exp" placeholder="Explanation in EN & AR...">
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:5px;">
+                <button type="button" id="admin-save-q-btn" class="action-btn" data-action="add-question" style="margin-top:0; flex:1;">Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال</button>
+                <button type="button" id="admin-cancel-edit-btn" class="action-btn" data-action="cancel-edit-q" style="margin-top:0; width:auto; background:#64748b; display:none;">✖ Cancel Edit / إلغاء التعديل</button>
+            </div>
         </div>
 
         <div class="section-box">
@@ -1467,6 +1527,91 @@
     // =========================================================================
     var dualLanguagePaths = {
         easy: [
+            {
+                topic: "🗣️ Interactive Makharij Diagram / خريطة مخارج الحروف",
+                type: "makharij",
+                husaryCode: "",
+                husaryLabel: "",
+                qEn: "Tap the main articulation zone (Makhraj) for the four lip letters (ب، م، و، ف):",
+                qAr: "اضغط على المخرج الرئيسي لحروف (ب، م، و، ف) على الرسم التوضيحي:",
+                options: [
+                    { en: "Al-Jawf (Oral/Throat Cavity)", ar: "الجوف" },
+                    { en: "Al-Halq (The Throat)", ar: "الحلق" },
+                    { en: "Al-Lisan (The Tongue)", ar: "اللسان" },
+                    { en: "Ash-Shafatayn (The Lips)", ar: "الشفتان" },
+                    { en: "Al-Khayshum (Nasal Passage)", ar: "الخيشوم" }
+                ],
+                correct: 3,
+                explanation: "Ash-Shafatayn (الشفتان — the two lips) articulate ب، م، و (non-madd), and ف (with upper front teeth). / الشفتان مخرج حروف الباء والميم والواو غير المدية والفاء."
+            },
+            {
+                topic: "🗣️ Interactive Makharij Diagram / خريطة مخارج الحروف",
+                type: "makharij",
+                husaryCode: "",
+                husaryLabel: "",
+                qEn: "Tap the articulation zone (Makhraj) where all 6 Izhar Halqi letters (ء، هـ، ع، ح، غ، خ) originate:",
+                qAr: "اضغط على المخرج الرئيسي لحروف الإظهار الحلقي الستة (ء، هـ، ع، ح، غ، خ):",
+                options: [
+                    { en: "Al-Jawf (Oral/Throat Cavity)", ar: "الجوف" },
+                    { en: "Al-Halq (The Throat)", ar: "الحلق" },
+                    { en: "Al-Lisan (The Tongue)", ar: "اللسان" },
+                    { en: "Ash-Shafatayn (The Lips)", ar: "الشفتان" },
+                    { en: "Al-Khayshum (Nasal Passage)", ar: "الخيشوم" }
+                ],
+                correct: 1,
+                explanation: "Al-Halq (الحلق — the throat) has 3 sub-points producing ء هـ (deepest), ع ح (middle), and غ خ (closest). / الحلق يخرج منه ستة أحرف في ثلاثة مخارج فرعية."
+            },
+            {
+                topic: "🗣️ Interactive Makharij Diagram / خريطة مخارج الحروف",
+                type: "makharij",
+                husaryCode: "",
+                husaryLabel: "",
+                qEn: "Tap the articulation zone (Makhraj) that produces the nasal resonance of Ghunnah (الغنة):",
+                qAr: "اضغط على المخرج الذي يصدر منه صوت الغنة في النون والميم:",
+                options: [
+                    { en: "Al-Jawf (Oral/Throat Cavity)", ar: "الجوف" },
+                    { en: "Al-Halq (The Throat)", ar: "الحلق" },
+                    { en: "Al-Lisan (The Tongue)", ar: "اللسان" },
+                    { en: "Ash-Shafatayn (The Lips)", ar: "الشفتان" },
+                    { en: "Al-Khayshum (Nasal Passage)", ar: "الخيشوم" }
+                ],
+                correct: 4,
+                explanation: "Al-Khayshum (الخيشوم — the nasal passage) is the sole exit point for Ghunnah in Noon and Meem. / الخيشوم هو مخرج الغنة الملازمة للنون والميم."
+            },
+            {
+                topic: "🗣️ Interactive Makharij Diagram / خريطة مخارج الحروف",
+                type: "makharij",
+                husaryCode: "",
+                husaryLabel: "",
+                qEn: "Tap the articulation zone (Makhraj) for the three Madd letters (ا، و، ي) when lengthened:",
+                qAr: "اضغط على المخرج الرئيسي لحروف المد الثلاثة (الألف والواو والياء المدية):",
+                options: [
+                    { en: "Al-Jawf (Oral/Throat Cavity)", ar: "الجوف" },
+                    { en: "Al-Halq (The Throat)", ar: "الحلق" },
+                    { en: "Al-Lisan (The Tongue)", ar: "اللسان" },
+                    { en: "Ash-Shafatayn (The Lips)", ar: "الشفتان" },
+                    { en: "Al-Khayshum (Nasal Passage)", ar: "الخيشوم" }
+                ],
+                correct: 0,
+                explanation: "Al-Jawf (الجوف — empty space in the throat and mouth) is the approximate exit point for the 3 Madd letters. / الجوف هو الخلاء الممتد في الحلق والفم وتخرج منه حروف المد الثلاثة."
+            },
+            {
+                topic: "🗣️ Interactive Makharij Diagram / خريطة مخارج الحروف",
+                type: "makharij",
+                husaryCode: "",
+                husaryLabel: "",
+                qEn: "Tap the articulation zone (Makhraj) containing 10 sub-points and 18 Arabic letters (including ق، ك، ض، ل، ر):",
+                qAr: "اضغط على المخرج الرئيسي الذي يضم ١٠ مخارج فرعية لـ ١٨ حرفاً (منها ق، ك، ض، ل، ر):",
+                options: [
+                    { en: "Al-Jawf (Oral/Throat Cavity)", ar: "الجوف" },
+                    { en: "Al-Halq (The Throat)", ar: "الحلق" },
+                    { en: "Al-Lisan (The Tongue)", ar: "اللسان" },
+                    { en: "Ash-Shafatayn (The Lips)", ar: "الشفتان" },
+                    { en: "Al-Khayshum (Nasal Passage)", ar: "الخيشوم" }
+                ],
+                correct: 2,
+                explanation: "Al-Lisan (اللسان — the tongue) is the largest general Makhraj, articulating 18 letters across 10 specific points. / اللسان أكبر المخارج العامة ويخرج منه ثمانية عشر حرفاً."
+            },
             {
                 topic: "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية",
                 type: "spot-word",
@@ -2892,12 +3037,156 @@
         clearInterval(playerTimerInterval);
     }
 
+    function getHostOptionButtons(qData) {
+        if (qData && qData.type === "spot-word") {
+            return document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn");
+        }
+        if (qData && qData.type === "makharij") {
+            return document.querySelectorAll("#host-makharij-box .makharij-zone-btn");
+        }
+        return document.querySelectorAll("#options .opt-btn");
+    }
+
+    function syncMakharijSvgZoneClass(containerEl, zoneIdx, className) {
+        if (!containerEl) return;
+        var svgZone = containerEl.querySelector('.makharij-svg-zone[data-zone-idx="' + zoneIdx + '"]');
+        if (svgZone) svgZone.classList.add(className);
+    }
+
+    function renderMakharijDiagram(containerEl, options, actionName, isDisabled, selectedIdx) {
+        if (!containerEl) return;
+        containerEl.innerHTML = "";
+        var zonesMeta = [
+            { idx: 4, en: "Al-Khayshum", ar: "الخيشوم", cx: 215, cy: 48, rx: 52, ry: 21 },
+            { idx: 0, en: "Al-Jawf", ar: "الجوف", cx: 185, cy: 108, rx: 54, ry: 25 },
+            { idx: 3, en: "Ash-Shafatayn", ar: "الشفتان", cx: 292, cy: 118, rx: 40, ry: 22 },
+            { idx: 2, en: "Al-Lisan", ar: "اللسان", cx: 180, cy: 158, rx: 64, ry: 22 },
+            { idx: 1, en: "Al-Halq", ar: "الحلق", cx: 92, cy: 206, rx: 42, ry: 34 }
+        ];
+
+        var svgWrap = document.createElement("div");
+        svgWrap.className = "makharij-svg-wrap";
+        var svgMarkup =
+            '<svg viewBox="0 0 360 262" class="makharij-svg" role="img" aria-label="Makharij Vocal Tract Diagram">' +
+            '<path d="M62,250 L62,126 Q62,32 168,20 Q258,14 294,76 L326,112 L298,146 Q278,186 184,192 L136,250 Z" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/>' +
+            '<path d="M276,84 Q245,78 228,88" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4,3"/>' +
+            '<text x="180" y="14" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569">Tap a Makhraj Zone / اضغط على المخرج</text>';
+
+        zonesMeta.forEach(function(z) {
+            var selClass = (typeof selectedIdx === "number" && selectedIdx === z.idx) ? " zone-selected" : "";
+            svgMarkup +=
+                '<g class="makharij-svg-zone' + selClass + '" data-zone-idx="' + z.idx + '">' +
+                '<ellipse cx="' + z.cx + '" cy="' + z.cy + '" rx="' + z.rx + '" ry="' + z.ry + '" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>' +
+                '<text x="' + z.cx + '" y="' + (z.cy - 2) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">' + z.en + '</text>' +
+                '<text x="' + z.cx + '" y="' + (z.cy + 12) + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f766e">' + z.ar + '</text>' +
+                '</g>';
+        });
+        svgMarkup += '</svg>';
+        svgWrap.innerHTML = svgMarkup;
+        containerEl.appendChild(svgWrap);
+
+        var grid = document.createElement("div");
+        grid.className = "makharij-zones-grid";
+        var count = Array.isArray(options) ? options.length : 5;
+        for (var i = 0; i < count; i++) {
+            var opt = options[i] || { en: "Zone " + (i + 1), ar: "" };
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "makharij-zone-btn";
+            btn.setAttribute("data-action", actionName);
+            btn.setAttribute("data-index", i);
+            btn.disabled = Boolean(isDisabled);
+            if (typeof selectedIdx === "number" && selectedIdx === i) {
+                btn.classList.add("makharij-selected");
+            }
+            var enSpan = document.createElement("span");
+            enSpan.textContent = opt.en || "";
+            var arSpan = document.createElement("span");
+            arSpan.className = "mz-ar";
+            arSpan.setAttribute("dir", "rtl");
+            arSpan.textContent = opt.ar || "";
+            btn.appendChild(enSpan);
+            btn.appendChild(arSpan);
+            grid.appendChild(btn);
+        }
+        containerEl.appendChild(grid);
+
+        if (!isDisabled) {
+            svgWrap.querySelectorAll(".makharij-svg-zone").forEach(function(gEl) {
+                gEl.addEventListener("click", function() {
+                    var zIdx = parseInt(gEl.getAttribute("data-zone-idx"), 10);
+                    var targetBtn = grid.querySelector('.makharij-zone-btn[data-index="' + zIdx + '"]');
+                    if (targetBtn && !targetBtn.disabled) targetBtn.click();
+                });
+            });
+        }
+    }
+
+    function launchWinnerConfetti() {
+        var existing = document.getElementById("winner-confetti-canvas");
+        if (existing) existing.remove();
+        var canvas = document.createElement("canvas");
+        canvas.id = "winner-confetti-canvas";
+        canvas.style.position = "fixed";
+        canvas.style.top = "0";
+        canvas.style.left = "0";
+        canvas.style.width = "100vw";
+        canvas.style.height = "100vh";
+        canvas.style.pointerEvents = "none";
+        canvas.style.zIndex = "9999";
+        document.body.appendChild(canvas);
+
+        var ctx = canvas.getContext("2d");
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        var colors = ["#10b981", "#f59e0b", "#3b82f6", "#ec4899", "#8b5cf6", "#14b8a6", "#eab308"];
+        var pieces = [];
+        for (var i = 0; i < 140; i++) {
+            pieces.push({
+                x: Math.random() * canvas.width,
+                y: -20 - Math.random() * canvas.height * 0.45,
+                w: 7 + Math.random() * 6,
+                h: 4 + Math.random() * 6,
+                vx: (Math.random() - 0.5) * 4.2,
+                vy: 2.5 + Math.random() * 4.5,
+                rot: Math.random() * Math.PI * 2,
+                vRot: (Math.random() - 0.5) * 0.22,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            });
+        }
+        var startTime = performance.now();
+        function frame(now) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            var alive = false;
+            for (var j = 0; j < pieces.length; j++) {
+                var p = pieces[j];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.06;
+                p.rot += p.vRot;
+                if (p.y < canvas.height + 30) alive = true;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                ctx.restore();
+            }
+            if (alive && now - startTime < 4200) {
+                requestAnimationFrame(frame);
+            } else if (canvas.parentNode) {
+                canvas.parentNode.removeChild(canvas);
+            }
+        }
+        requestAnimationFrame(frame);
+    }
+
     function formatQuestionEntry(q) {
-        var isSpotWord = (q.type === "spot-word");
+        var isOrderedType = (q.type === "spot-word" || q.type === "makharij");
         var clonedOptions = q.options.map(function(opt, idx) {
             return { opt: opt, isCorrect: idx === q.correct };
         });
-        if (!isSpotWord) {
+        if (!isOrderedType) {
             shuffleArray(clonedOptions);
         }
         var newCorrectIndex = clonedOptions.findIndex(function(item) { return item.isCorrect; });
@@ -3105,7 +3394,17 @@
                 keys.forEach(function(k) {
                     var pill = document.createElement("span");
                     pill.className = "student-pill";
-                    pill.textContent = "👤 " + students[k].name;
+                    var nameSpan = document.createElement("span");
+                    nameSpan.textContent = "👤 " + students[k].name;
+                    pill.appendChild(nameSpan);
+                    var kickBtn = document.createElement("button");
+                    kickBtn.type = "button";
+                    kickBtn.className = "lobby-kick-btn";
+                    kickBtn.title = "Remove student from lobby";
+                    kickBtn.setAttribute("data-action", "kick-lobby-student");
+                    kickBtn.setAttribute("data-student-id", k);
+                    kickBtn.textContent = "✖";
+                    pill.appendChild(kickBtn);
                     roster.appendChild(pill);
                 });
             });
@@ -3237,7 +3536,7 @@
             if (i !== qData.correct) wrongPool.push(i);
         }
         shuffleArray(wrongPool);
-        var fiftyFiftyHideIndices = (qData.type !== "spot-word" && wrongPool.length >= 2)
+        var fiftyFiftyHideIndices = (qData.type !== "spot-word" && qData.type !== "makharij" && wrongPool.length >= 2)
             ? wrongPool.slice(0, 2)
             : [];
 
@@ -3273,9 +3572,7 @@
         clearInterval(timerInterval);
 
         var qData = activePath[currentQuestion];
-        var buttons = (qData.type === "spot-word")
-            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-            : document.querySelectorAll("#options .opt-btn");
+        var buttons = getHostOptionButtons(qData);
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
 
         var t1Correct = ans1 && ans1.choice === qData.correct;
@@ -3368,9 +3665,7 @@
         clearInterval(timerInterval);
 
         var qData = activePath[currentQuestion];
-        var buttons = (qData.type === "spot-word")
-            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-            : document.querySelectorAll("#options .opt-btn");
+        var buttons = getHostOptionButtons(qData);
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
 
         var correctList = [];
@@ -3662,6 +3957,13 @@
     }
 
     function renderPlayerRoomState(room) {
+        if (playerRole === "individual" && playerStudentId && room.kicked && room.kicked[playerStudentId]) {
+            cleanupFirebaseListeners();
+            alert("You were removed from the lobby by the host. / تم إزالتك من غرفة الانتظار بواسطة المعلم.");
+            document.getElementById("player-view-container").style.display = "none";
+            document.getElementById("player-join-container").style.display = "block";
+            return;
+        }
         roomLimitAudioReplays = Boolean(room.limitAudioReplays);
         var banner = document.getElementById("player-header-banner");
         var displayIdentity = "";
@@ -3744,13 +4046,15 @@
             }
 
             var isSpotQ = (room.currentQuestion.type === "spot-word");
+            var isMakharijQ = (room.currentQuestion.type === "makharij");
             var pSpotBox = document.getElementById("player-ayah-spot-box");
+            var pMakharijBox = document.getElementById("player-makharij-box");
             var optContainer = document.getElementById("player-options");
             var pLifelineBar = document.getElementById("player-live-lifeline-bar");
             var p5050Btn = document.getElementById("btn-player-5050");
 
             if (pLifelineBar && p5050Btn) {
-                if (playerRole === "team" && !isSpotQ && Array.isArray(room.currentQuestion.options) && room.currentQuestion.options.length >= 4) {
+                if (playerRole === "team" && !isSpotQ && !isMakharijQ && Array.isArray(room.currentQuestion.options) && room.currentQuestion.options.length >= 4) {
                     pLifelineBar.style.display = "block";
                     var myTeamLL = (room.lifelines && room.lifelines["team" + playerTeamNumber]) ? room.lifelines["team" + playerTeamNumber] : { fiftyFifty: true };
                     var has5050 = (myTeamLL.fiftyFifty !== false);
@@ -3774,7 +4078,20 @@
             if (currentOptionsSig !== playerLastRenderedOptionsSig) {
                 playerLastRenderedOptionsSig = currentOptionsSig;
 
-            if (isSpotQ && pSpotBox) {
+            if (isMakharijQ && pMakharijBox) {
+                optContainer.style.display = "none";
+                optContainer.innerHTML = "";
+                if (pSpotBox) { pSpotBox.style.display = "none"; pSpotBox.innerHTML = ""; }
+                pMakharijBox.style.display = "block";
+                renderMakharijDiagram(
+                    pMakharijBox,
+                    room.currentQuestion.options,
+                    "player-submit-answer",
+                    playerHasAnsweredCurrent,
+                    playerHasAnsweredCurrent ? myExistingAnswer.choice : null
+                );
+            } else if (isSpotQ && pSpotBox) {
+                if (pMakharijBox) { pMakharijBox.style.display = "none"; pMakharijBox.innerHTML = ""; }
                 optContainer.style.display = "none";
                 optContainer.innerHTML = "";
                 pSpotBox.style.display = "block";
@@ -3799,6 +4116,10 @@
                 if (pSpotBox) {
                     pSpotBox.style.display = "none";
                     pSpotBox.innerHTML = "";
+                }
+                if (pMakharijBox) {
+                    pMakharijBox.style.display = "none";
+                    pMakharijBox.innerHTML = "";
                 }
                 optContainer.style.display = "flex";
                 optContainer.innerHTML = "";
@@ -3887,6 +4208,15 @@
                 pSpotButtons[sk].disabled = true;
                 if (sk === res.correctIndex) {
                     pSpotButtons[sk].classList.add("spot-correct");
+                }
+            }
+            var pMakharijBtns = document.querySelectorAll("#player-makharij-box .makharij-zone-btn");
+            var pMakharijContainer = document.getElementById("player-makharij-box");
+            for (var mk = 0; mk < pMakharijBtns.length; mk++) {
+                pMakharijBtns[mk].disabled = true;
+                if (mk === res.correctIndex) {
+                    pMakharijBtns[mk].classList.add("makharij-correct");
+                    syncMakharijSvgZoneClass(pMakharijContainer, mk, "zone-correct");
                 }
             }
             var myPts = 0;
@@ -4326,7 +4656,8 @@
             textDiv.className = "custom-q-text";
             
             var titleStrong = document.createElement("strong");
-            titleStrong.textContent = (i + 1) + ". [" + stored[i].topic + "]" + (stored[i].husaryCode ? " 🎧(" + stored[i].husaryCode + ") " : " ");
+            var typeBadge = stored[i].type === "spot-word" ? " 🎯[Spot] " : (stored[i].type === "makharij" ? " 🗣️[Makharij] " : " ");
+            titleStrong.textContent = (i + 1) + ". [" + stored[i].topic + "]" + typeBadge + (stored[i].husaryCode ? "🎧(" + stored[i].husaryCode + ") " : "");
             textDiv.appendChild(titleStrong);
 
             var enSpan = document.createElement("span");
@@ -4339,6 +4670,18 @@
             arSpan.textContent = stored[i].qAr;
             textDiv.appendChild(arSpan);
 
+            var actionsWrap = document.createElement("div");
+            actionsWrap.className = "custom-q-actions";
+
+            var editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "btn-edit-sm";
+            editBtn.setAttribute("data-action", "edit-custom-q");
+            editBtn.setAttribute("data-track", track);
+            editBtn.setAttribute("data-qindex", i);
+            if (stored[i]._fbKey) editBtn.setAttribute("data-fbkey", stored[i]._fbKey);
+            editBtn.textContent = "✏️ Edit";
+
             var delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "btn-danger-sm";
@@ -4348,8 +4691,10 @@
             if (stored[i]._fbKey) delBtn.setAttribute("data-fbkey", stored[i]._fbKey);
             delBtn.textContent = "🗑️ Delete";
 
+            actionsWrap.appendChild(editBtn);
+            actionsWrap.appendChild(delBtn);
             itemDiv.appendChild(textDiv);
-            itemDiv.appendChild(delBtn);
+            itemDiv.appendChild(actionsWrap);
             listContainer.appendChild(itemDiv);
         }
     }
@@ -4367,8 +4712,8 @@
         if (!qEn && !qAr) return null;
         if (!Array.isArray(q.options) || q.options.length < 2) return null;
 
-        var qType = (q.type === "spot-word") ? "spot-word" : "mcq";
-        var maxOpts = (qType === "spot-word") ? q.options.length : Math.min(4, q.options.length);
+        var qType = (q.type === "spot-word" || q.type === "makharij") ? q.type : "mcq";
+        var maxOpts = (qType === "spot-word" || qType === "makharij") ? q.options.length : Math.min(4, q.options.length);
         var cleanOpts = [];
         for (var i = 0; i < maxOpts; i++) {
             var opt = q.options[i] || { en: "", ar: "" };
@@ -4787,9 +5132,7 @@
             updateTurnHighlight();
             updateLifelineButtonsUI();
             var qTransfer = activePath[currentQuestion];
-            var buttons = (qTransfer && qTransfer.type === "spot-word")
-                ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-                : document.querySelectorAll("#options .opt-btn");
+            var buttons = getHostOptionButtons(qTransfer);
             for (var b = 0; b < buttons.length; b++) {
                 if (!buttons[b].getAttribute("data-wrong") && buttons[b].style.opacity !== "0.35") {
                     buttons[b].disabled = false;
@@ -4798,9 +5141,7 @@
             startTimer();
         } else if (action === "reveal-answer") {
             var qDataRev = activePath[currentQuestion];
-            var buttonsRev = (qDataRev && qDataRev.type === "spot-word")
-                ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-                : document.querySelectorAll("#options .opt-btn");
+            var buttonsRev = getHostOptionButtons(qDataRev);
             document.getElementById("transfer-btn").style.display = "none";
             document.getElementById("reveal-btn").style.display = "none";
             highlightCorrectAnswer(qDataRev, buttonsRev);
@@ -4866,6 +5207,27 @@
                 renderTopicSelectorForLevel();
                 showAdminAlert("Cleared topics (kept 1 minimum active topic).");
             }
+        } else if (action === "kick-lobby-student") {
+            var kickId = target.getAttribute("data-student-id");
+            if (liveRoomRef && kickId) {
+                liveRoomRef.child("kicked/" + kickId).set(true);
+                liveRoomRef.child("students/" + kickId).remove();
+            }
+        } else if (action === "set-admin-qtype") {
+            setAdminQuestionType(target.getAttribute("data-qtype") || "mcq");
+        } else if (action === "select-spot-builder-word") {
+            var swIdx = parseInt(target.getAttribute("data-word-index"), 10);
+            if (!isNaN(swIdx)) {
+                document.getElementById("spot-correct-index").value = String(swIdx);
+                renderSpotBuilderWords(swIdx);
+            }
+        } else if (action === "edit-custom-q") {
+            var eTrack = target.getAttribute("data-track");
+            var eIdx = parseInt(target.getAttribute("data-qindex"), 10);
+            var eFbKey = target.getAttribute("data-fbkey") || "";
+            startEditCustomQuestion(eTrack, eIdx, eFbKey);
+        } else if (action === "cancel-edit-q") {
+            cancelEditCustomQuestion();
         } else if (action === "add-question") {
             addCustomQuestion();
         } else if (action === "delete-custom-q") {
@@ -5048,7 +5410,7 @@
         var btn50 = document.getElementById("btn-lifeline-5050");
         var btnTime = document.getElementById("btn-lifeline-time");
         var qData = activePath[currentQuestion];
-        var isSpotOrShort = qData && (qData.type === "spot-word" || (qData.options && qData.options.length < 4));
+        var isSpotOrShort = qData && (qData.type === "spot-word" || qData.type === "makharij" || (qData.options && qData.options.length < 4));
         btn50.disabled = !lifelines[activeTeam].fiftyFifty || isSpotOrShort;
         btnTime.disabled = !lifelines[activeTeam].extraTime;
     }
@@ -5156,9 +5518,7 @@
 
     function handleTimeout() {
         var qData = activePath[currentQuestion];
-        var buttons = (qData.type === "spot-word")
-            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-            : document.querySelectorAll("#options .opt-btn");
+        var buttons = getHostOptionButtons(qData);
         var feedback = document.getElementById("feedback");
         var activeTeamName = (activeTeam === 1) ? team1Name : team2Name;
         playSound('wrong');
@@ -5240,7 +5600,9 @@
             : ("Question " + (currentQuestion + 1) + " of " + activePath.length + " / سؤال " + (currentQuestion + 1) + " من " + activePath.length);
         
         var isSpotQuestion = (qData.type === "spot-word");
+        var isMakharijQuestion = (qData.type === "makharij");
         var hostSpotBox = document.getElementById("host-ayah-spot-box");
+        var hostMakharijBox = document.getElementById("host-makharij-box");
         var optContainer = document.getElementById("options");
         optContainer.innerHTML = "";
         var feedback = document.getElementById("feedback");
@@ -5249,7 +5611,19 @@
         document.getElementById("transfer-btn").style.display = "none";
         document.getElementById("reveal-btn").style.display = "none";
 
-        if (isSpotQuestion && hostSpotBox) {
+        if (isMakharijQuestion && hostMakharijBox) {
+            optContainer.style.display = "none";
+            if (hostSpotBox) { hostSpotBox.style.display = "none"; hostSpotBox.innerHTML = ""; }
+            hostMakharijBox.style.display = "block";
+            renderMakharijDiagram(
+                hostMakharijBox,
+                qData.options,
+                "check-answer",
+                selectedPlayMode !== "local",
+                null
+            );
+        } else if (isSpotQuestion && hostSpotBox) {
+            if (hostMakharijBox) { hostMakharijBox.style.display = "none"; hostMakharijBox.innerHTML = ""; }
             optContainer.style.display = "none";
             hostSpotBox.style.display = "block";
             hostSpotBox.innerHTML = "";
@@ -5268,6 +5642,10 @@
             if (hostSpotBox) {
                 hostSpotBox.style.display = "none";
                 hostSpotBox.innerHTML = "";
+            }
+            if (hostMakharijBox) {
+                hostMakharijBox.style.display = "none";
+                hostMakharijBox.innerHTML = "";
             }
             optContainer.style.display = "flex";
             for (var i = 0; i < qData.options.length; i++) {
@@ -5315,9 +5693,8 @@
         clearInterval(timerInterval);
         var qData = activePath[currentQuestion];
         var isSpot = (qData.type === "spot-word");
-        var buttons = isSpot
-            ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-            : document.querySelectorAll("#options .opt-btn");
+        var isMakharij = (qData.type === "makharij");
+        var buttons = getHostOptionButtons(qData);
         var feedback = document.getElementById("feedback");
         var activeTeamName = (activeTeam === 1) ? team1Name : team2Name;
         var isFinalQuestion = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
@@ -5353,6 +5730,9 @@
             
             if (isSpot) {
                 buttons[selectedIndex].classList.add("spot-correct");
+            } else if (isMakharij) {
+                buttons[selectedIndex].classList.add("makharij-correct");
+                syncMakharijSvgZoneClass(document.getElementById("host-makharij-box"), selectedIndex, "zone-correct");
             } else {
                 buttons[selectedIndex].style.background = "#d4edda"; 
                 buttons[selectedIndex].style.borderColor = "#28a745";
@@ -5376,6 +5756,9 @@
 
             if (isSpot) {
                 buttons[selectedIndex].classList.add("spot-wrong");
+            } else if (isMakharij) {
+                buttons[selectedIndex].classList.add("makharij-wrong");
+                syncMakharijSvgZoneClass(document.getElementById("host-makharij-box"), selectedIndex, "zone-wrong");
             } else {
                 buttons[selectedIndex].style.background = "#f8d7da"; 
                 buttons[selectedIndex].style.borderColor = "#dc3545";
@@ -5441,14 +5824,16 @@
     function highlightCorrectAnswer(qData, buttons) {
         var targetBtns = (buttons && buttons.length > 0)
             ? buttons
-            : ((qData.type === "spot-word")
-                ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
-                : document.querySelectorAll("#options .opt-btn"));
+            : getHostOptionButtons(qData);
         if (targetBtns[qData.correct]) {
             targetBtns[qData.correct].style.background = "#d4edda"; 
             targetBtns[qData.correct].style.borderColor = "#28a745";
             targetBtns[qData.correct].style.fontWeight = "bold";
             if (qData.type === "spot-word") targetBtns[qData.correct].classList.add("spot-correct");
+            if (qData.type === "makharij") {
+                targetBtns[qData.correct].classList.add("makharij-correct");
+                syncMakharijSvgZoneClass(document.getElementById("host-makharij-box"), qData.correct, "zone-correct");
+            }
         }
     }
 
@@ -5987,6 +6372,15 @@
             else championLabel = "Draw (" + score1 + " - " + score2 + ")";
         }
 
+        var topicStats = {};
+        (matchHistory || []).forEach(function(item) {
+            if (!item) return;
+            var tName = String(item.topic || "General Tajweed").replace(/[.#$\[\]\/]/g, " ").trim() || "General Tajweed";
+            if (!topicStats[tName]) topicStats[tName] = { correct: 0, total: 0 };
+            topicStats[tName].total += 1;
+            if (item.wasCorrect) topicStats[tName].correct += 1;
+        });
+
         var localEntry = {
             timestamp: Date.now(),
             dateStr: new Date().toLocaleDateString(),
@@ -5996,7 +6390,8 @@
             questionsCount: totalQ,
             correctCount: correctQ,
             accuracyPct: accuracyPct,
-            champion: championLabel
+            champion: championLabel,
+            topicStats: topicStats
         };
 
         var localLogs = getLocalAnalyticsLogs();
@@ -6052,6 +6447,56 @@
             { label: "🔴 Level 2: Advanced", count: levelCounts.advanced, color: "#dc2626" },
             { label: "⭐ Level 3: Expert", count: levelCounts.expert, color: "#7c3aed" }
         ], totalMatches);
+
+        var topicEl = document.getElementById("stat-topic-accuracy-bars");
+        if (topicEl) {
+            var topicTotals = {};
+            logs.forEach(function(m) {
+                if (!m || !m.topicStats) return;
+                Object.keys(m.topicStats).forEach(function(tKey) {
+                    var st = m.topicStats[tKey];
+                    if (!st) return;
+                    if (!topicTotals[tKey]) topicTotals[tKey] = { correct: 0, total: 0 };
+                    topicTotals[tKey].correct += Number(st.correct || 0);
+                    topicTotals[tKey].total += Number(st.total || 0);
+                });
+            });
+            var topicRows = Object.keys(topicTotals).map(function(tKey) {
+                var st = topicTotals[tKey];
+                var pct = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
+                return { topic: tKey, correct: st.correct, total: st.total, pct: pct };
+            }).sort(function(a, b) { return a.pct - b.pct; });
+
+            topicEl.innerHTML = "";
+            if (topicRows.length === 0) {
+                topicEl.innerHTML = '<span style="color:#64748b; font-size:0.86em;">Complete a match to populate topic-level accuracy stats.</span>';
+            } else {
+                topicRows.forEach(function(r) {
+                    var barColor = r.pct >= 80 ? "#16a34a" : (r.pct >= 60 ? "#d97706" : "#dc2626");
+                    var row = document.createElement("div");
+                    row.className = "stat-bar-row";
+                    var lbl = document.createElement("div");
+                    lbl.className = "stat-bar-label";
+                    var sLeft = document.createElement("span");
+                    sLeft.textContent = r.topic;
+                    var sRight = document.createElement("span");
+                    sRight.style.color = barColor;
+                    sRight.textContent = r.pct + "% (" + r.correct + "/" + r.total + ")";
+                    lbl.appendChild(sLeft);
+                    lbl.appendChild(sRight);
+                    var track = document.createElement("div");
+                    track.className = "stat-bar-track";
+                    var fill = document.createElement("div");
+                    fill.className = "stat-bar-fill";
+                    fill.style.width = r.pct + "%";
+                    fill.style.background = barColor;
+                    track.appendChild(fill);
+                    row.appendChild(lbl);
+                    row.appendChild(track);
+                    topicEl.appendChild(row);
+                });
+            }
+        }
 
         var tbody = document.getElementById("analytics-recent-tbody");
         tbody.innerHTML = "";
@@ -6138,8 +6583,16 @@
             alert("No analytics data available to export yet.");
             return;
         }
-        var rows = ["Date,Level,Mode,Participants,Questions,Correct,Accuracy%,Champion"];
+        var rows = ["Date,Level,Mode,Participants,Questions,Correct,Accuracy%,Champion,TopicBreakdown"];
         cachedAnalyticsLogs.forEach(function(m) {
+            var topicSummary = "";
+            if (m.topicStats) {
+                topicSummary = Object.keys(m.topicStats).map(function(tk) {
+                    var st = m.topicStats[tk] || { correct: 0, total: 0 };
+                    var p = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
+                    return tk + ": " + p + "% (" + st.correct + "/" + st.total + ")";
+                }).join(" | ");
+            }
             rows.push([
                 '"' + (m.dateStr || "") + '"',
                 '"' + (m.level || "") + '"',
@@ -6148,7 +6601,8 @@
                 m.questionsCount || 0,
                 m.correctCount || 0,
                 m.accuracyPct || 0,
-                '"' + String(m.champion || "").replace(/"/g, '""') + '"'
+                '"' + String(m.champion || "").replace(/"/g, '""') + '"',
+                '"' + topicSummary.replace(/"/g, '""') + '"'
             ].join(","));
         });
         var blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
@@ -6245,6 +6699,14 @@
         recordMatchAnalyticsToFirebase();
         evaluateMatchMasteryBadges();
         renderMatchReviewList();
+        var hasWinner = (selectedPlayMode === "individual")
+            ? (Object.keys(indivPlayersMap || {}).length > 0)
+            : (score1 !== score2 || score1 > 0);
+        var badgesBox = document.getElementById("match-unlocked-badges-box");
+        var unlockedAny = badgesBox && badgesBox.style.display !== "none";
+        if (hasWinner || unlockedAny) {
+            launchWinnerConfetti();
+        }
         setTimeout(fetchLiveLeaderboard, 1300);
     }
 
@@ -6287,51 +6749,217 @@
         updateMenuSubtitle();
     }
 
+    var currentAdminQType = "mcq";
+    var editingCustomQRef = null;
+
+    function setAdminQuestionType(qType) {
+        currentAdminQType = (qType === "spot-word") ? "spot-word" : "mcq";
+        var btnMcq = document.getElementById("qtype-btn-mcq");
+        var btnSpot = document.getElementById("qtype-btn-spot");
+        var mcqWrap = document.getElementById("admin-mcq-options-wrap");
+        var spotBox = document.getElementById("admin-spot-builder");
+        if (btnMcq) btnMcq.classList.toggle("active", currentAdminQType === "mcq");
+        if (btnSpot) btnSpot.classList.toggle("active", currentAdminQType === "spot-word");
+        if (mcqWrap) mcqWrap.style.display = (currentAdminQType === "mcq") ? "block" : "none";
+        if (spotBox) spotBox.style.display = (currentAdminQType === "spot-word") ? "block" : "none";
+    }
+
+    function renderSpotBuilderWords(preselectIdx) {
+        var inputEl = document.getElementById("spot-ayah-input");
+        var chipsEl = document.getElementById("spot-builder-chips");
+        var hiddenIdx = document.getElementById("spot-correct-index");
+        if (!inputEl || !chipsEl || !hiddenIdx) return;
+        var raw = (inputEl.value || "").trim();
+        var words = raw ? raw.split(/\s+/) : [];
+        if (typeof preselectIdx === "number") {
+            hiddenIdx.value = String(preselectIdx);
+        } else if (parseInt(hiddenIdx.value, 10) >= words.length) {
+            hiddenIdx.value = "-1";
+        }
+        var selected = parseInt(hiddenIdx.value, 10);
+        chipsEl.innerHTML = "";
+        if (words.length === 0) {
+            chipsEl.innerHTML = '<span style="font-size:0.84em; color:#64748b;">Words will appear here as tappable chips...</span>';
+            return;
+        }
+        words.forEach(function(w, idx) {
+            var chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "spot-builder-chip" + (idx === selected ? " selected" : "");
+            chip.setAttribute("data-action", "select-spot-builder-word");
+            chip.setAttribute("data-word-index", idx);
+            chip.textContent = w;
+            chipsEl.appendChild(chip);
+        });
+    }
+
+    var spotAyahInputEl = document.getElementById("spot-ayah-input");
+    if (spotAyahInputEl) {
+        spotAyahInputEl.addEventListener("input", function() { renderSpotBuilderWords(); });
+    }
+
+    function resetAdminQuestionForm() {
+        document.getElementById("q-topic").value = "";
+        document.getElementById("q-husary-code").value = "";
+        document.getElementById("q-husary-label").value = "";
+        document.getElementById("q-text-en").value = "";
+        document.getElementById("q-text-ar").value = "";
+        for (var j = 0; j < 4; j++) {
+            document.getElementById("opt-en-" + j).value = "";
+            document.getElementById("opt-ar-" + j).value = "";
+        }
+        document.getElementById("q-correct").value = "0";
+        document.getElementById("q-exp").value = "";
+        var spotIn = document.getElementById("spot-ayah-input");
+        if (spotIn) spotIn.value = "";
+        var spotIdx = document.getElementById("spot-correct-index");
+        if (spotIdx) spotIdx.value = "-1";
+        renderSpotBuilderWords(-1);
+    }
+
+    function startEditCustomQuestion(track, idx, fbKey) {
+        var stored = (cloudCustomQuestions[track] && cloudCustomQuestions[track].length > 0)
+            ? cloudCustomQuestions[track]
+            : JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+        var q = stored[idx];
+        if (!q) return;
+
+        editingCustomQRef = { track: track, index: idx, fbKey: fbKey || q._fbKey || "" };
+        document.getElementById("q-track").value = track;
+        document.getElementById("q-topic").value = q.topic || "";
+        document.getElementById("q-husary-code").value = q.husaryCode || "";
+        document.getElementById("q-husary-label").value = q.husaryLabel || "";
+        document.getElementById("q-text-en").value = q.qEn || "";
+        document.getElementById("q-text-ar").value = q.qAr || "";
+        document.getElementById("q-exp").value = q.explanation || "";
+
+        if (q.type === "spot-word") {
+            setAdminQuestionType("spot-word");
+            var ayahText = (q.options || []).map(function(o) { return o.ar || o.en || ""; }).join(" ");
+            document.getElementById("spot-ayah-input").value = ayahText;
+            renderSpotBuilderWords(typeof q.correct === "number" ? q.correct : 0);
+        } else {
+            setAdminQuestionType("mcq");
+            for (var i = 0; i < 4; i++) {
+                var opt = (q.options && q.options[i]) ? q.options[i] : { en: "", ar: "" };
+                document.getElementById("opt-en-" + i).value = opt.en || "";
+                document.getElementById("opt-ar-" + i).value = opt.ar || "";
+            }
+            document.getElementById("q-correct").value = String(typeof q.correct === "number" ? q.correct : 0);
+        }
+
+        var saveBtn = document.getElementById("admin-save-q-btn");
+        var cancelBtn = document.getElementById("admin-cancel-edit-btn");
+        if (saveBtn) saveBtn.textContent = "💾 Update Question / تحديث السؤال";
+        if (cancelBtn) cancelBtn.style.display = "inline-block";
+        document.getElementById("q-track").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function cancelEditCustomQuestion() {
+        editingCustomQRef = null;
+        resetAdminQuestionForm();
+        setAdminQuestionType("mcq");
+        var saveBtn = document.getElementById("admin-save-q-btn");
+        var cancelBtn = document.getElementById("admin-cancel-edit-btn");
+        if (saveBtn) saveBtn.textContent = "Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال";
+        if (cancelBtn) cancelBtn.style.display = "none";
+    }
+
     function addCustomQuestion() {
         var track = document.getElementById("q-track").value;
-        var topic = document.getElementById("q-topic").value.trim() || "Custom / مخصص";
+        var topic = document.getElementById("q-topic").value.trim() || (currentAdminQType === "spot-word" ? "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية" : "Custom / مخصص");
         var husaryCode = document.getElementById("q-husary-code").value.trim();
         var husaryLabel = document.getElementById("q-husary-label").value.trim();
         var qEn = document.getElementById("q-text-en").value.trim();
         var qAr = document.getElementById("q-text-ar").value.trim();
-        var opt0En = document.getElementById("opt-en-0").value.trim();
-        var opt0Ar = document.getElementById("opt-ar-0").value.trim();
-        var opt1En = document.getElementById("opt-en-1").value.trim();
-        var opt1Ar = document.getElementById("opt-ar-1").value.trim();
-        var opt2En = document.getElementById("opt-en-2").value.trim();
-        var opt2Ar = document.getElementById("opt-ar-2").value.trim();
-        var opt3En = document.getElementById("opt-en-3").value.trim();
-        var opt3Ar = document.getElementById("opt-ar-3").value.trim();
-        var correct = parseInt(document.getElementById("q-correct").value, 10);
         var exp = document.getElementById("q-exp").value.trim() || "No explanation / لا توجد ملاحظة.";
-        
-        if (!qEn || !qAr || !opt0En || !opt0Ar || !opt1En || !opt1Ar || !opt2En || !opt2Ar || !opt3En || !opt3Ar) { 
-            alert("Please enter the question and all 4 options in both English and Arabic! / يرجى ملء السؤال وجميع الخيارات الأربعة بالإنجليزية والعربية."); 
-            return; 
-        }
-        
-        var newQ = {
-            topic: topic,
-            husaryCode: husaryCode.length === 6 ? husaryCode : "",
-            husaryLabel: husaryLabel,
-            qEn: qEn,
-            qAr: qAr,
-            options: [
-                {en: opt0En, ar: opt0Ar}, 
-                {en: opt1En, ar: opt1Ar}, 
-                {en: opt2En, ar: opt2Ar}, 
-                {en: opt3En, ar: opt3Ar}
-            ],
-            correct: correct,
-            explanation: exp
-        };
-        
-        if (isFirebaseReady && firebaseDb) {
-            firebaseDb.ref("customQuestions/" + track).push(newQ);
+
+        var newQ = null;
+        if (currentAdminQType === "spot-word") {
+            var ayahRaw = (document.getElementById("spot-ayah-input").value || "").trim();
+            var words = ayahRaw ? ayahRaw.split(/\s+/) : [];
+            var spotCorrect = parseInt(document.getElementById("spot-correct-index").value, 10);
+            if (!qEn || !qAr || words.length < 2 || isNaN(spotCorrect) || spotCorrect < 0 || spotCorrect >= words.length) {
+                alert("For Spot-the-Rule, enter the English & Arabic prompt, paste an Ayah with at least 2 words, and tap the target word! / يرجى إدخال السؤال والآية واختيار الكلمة المستهدفة.");
+                return;
+            }
+            newQ = {
+                type: "spot-word",
+                topic: topic,
+                husaryCode: husaryCode.length === 6 ? husaryCode : "",
+                husaryLabel: husaryLabel,
+                qEn: qEn,
+                qAr: qAr,
+                options: words.map(function(w) { return { en: w, ar: w }; }),
+                correct: spotCorrect,
+                explanation: exp
+            };
         } else {
-            var existing = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
-            existing.push(newQ);
-            localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(existing));
+            var opt0En = document.getElementById("opt-en-0").value.trim();
+            var opt0Ar = document.getElementById("opt-ar-0").value.trim();
+            var opt1En = document.getElementById("opt-en-1").value.trim();
+            var opt1Ar = document.getElementById("opt-ar-1").value.trim();
+            var opt2En = document.getElementById("opt-en-2").value.trim();
+            var opt2Ar = document.getElementById("opt-ar-2").value.trim();
+            var opt3En = document.getElementById("opt-en-3").value.trim();
+            var opt3Ar = document.getElementById("opt-ar-3").value.trim();
+            var correct = parseInt(document.getElementById("q-correct").value, 10);
+            if (!qEn || !qAr || !opt0En || !opt0Ar || !opt1En || !opt1Ar || !opt2En || !opt2Ar || !opt3En || !opt3Ar) {
+                alert("Please enter the question and all 4 options in both English and Arabic! / يرجى ملء السؤال وجميع الخيارات الأربعة بالإنجليزية والعربية.");
+                return;
+            }
+            newQ = {
+                type: "mcq",
+                topic: topic,
+                husaryCode: husaryCode.length === 6 ? husaryCode : "",
+                husaryLabel: husaryLabel,
+                qEn: qEn,
+                qAr: qAr,
+                options: [
+                    {en: opt0En, ar: opt0Ar},
+                    {en: opt1En, ar: opt1Ar},
+                    {en: opt2En, ar: opt2Ar},
+                    {en: opt3En, ar: opt3Ar}
+                ],
+                correct: correct,
+                explanation: exp
+            };
+        }
+
+        var wasEditing = Boolean(editingCustomQRef);
+        if (wasEditing) {
+            var oldTrack = editingCustomQRef.track;
+            var oldIdx = editingCustomQRef.index;
+            var oldFbKey = editingCustomQRef.fbKey;
+            if (isFirebaseReady && firebaseDb && oldFbKey) {
+                if (oldTrack === track) {
+                    firebaseDb.ref("customQuestions/" + track + "/" + oldFbKey).set(newQ);
+                } else {
+                    firebaseDb.ref("customQuestions/" + oldTrack + "/" + oldFbKey).remove();
+                    firebaseDb.ref("customQuestions/" + track).push(newQ);
+                }
+            } else {
+                var oldArr = JSON.parse(localStorage.getItem("tajweed_duallang_" + oldTrack) || "[]");
+                if (oldTrack === track) {
+                    if (oldIdx >= 0 && oldIdx < oldArr.length) oldArr[oldIdx] = newQ;
+                    else oldArr.push(newQ);
+                    localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(oldArr));
+                } else {
+                    if (oldIdx >= 0 && oldIdx < oldArr.length) oldArr.splice(oldIdx, 1);
+                    localStorage.setItem("tajweed_duallang_" + oldTrack, JSON.stringify(oldArr));
+                    var targetArr = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+                    targetArr.push(newQ);
+                    localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(targetArr));
+                }
+            }
+        } else {
+            if (isFirebaseReady && firebaseDb) {
+                firebaseDb.ref("customQuestions/" + track).push(newQ);
+            } else {
+                var existing = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+                existing.push(newQ);
+                localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(existing));
+            }
         }
 
         var enabled = getEnabledTopicsForLevel(track);
@@ -6339,24 +6967,16 @@
             enabled.push(topic);
             saveEnabledTopicsForLevel(track, enabled);
         }
-        
-        document.getElementById("q-topic").value = "";
-        document.getElementById("q-husary-code").value = "";
-        document.getElementById("q-husary-label").value = "";
-        document.getElementById("q-text-en").value = "";
-        document.getElementById("q-text-ar").value = "";
-        for(var j=0; j<4; j++) { 
-            document.getElementById("opt-en-" + j).value = ""; 
-            document.getElementById("opt-ar-" + j).value = ""; 
-        }
-        document.getElementById("q-exp").value = "";
-        
+
+        cancelEditCustomQuestion();
         document.getElementById("manage-track-select").value = track;
         document.getElementById("topic-filter-track").value = track;
         renderCustomQuestionsList();
         renderTopicSelectorForLevel();
         updateLevelMenuBadges();
-        showAdminAlert("☁️ Dual-language question saved & synced to Firebase Cloud!");
+        showAdminAlert(wasEditing
+            ? "💾 Question updated & synced! / تم تحديث السؤال بنجاح!"
+            : "☁️ Question saved & synced to Firebase Cloud!");
     }
 
     function exportCustomQuestions() {
