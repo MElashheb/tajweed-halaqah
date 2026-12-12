@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v13.0</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v13.2</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3960,7 +3960,7 @@
         if (playerRole === "individual" && playerStudentId && room.kicked && room.kicked[playerStudentId]) {
             cleanupFirebaseListeners();
             alert("You were removed from the lobby by the host. / تم إزالتك من غرفة الانتظار بواسطة المعلم.");
-            document.getElementById("player-view-container").style.display = "none";
+            document.getElementById("player-game-container").style.display = "none";
             document.getElementById("player-join-container").style.display = "block";
             return;
         }
@@ -6556,12 +6556,99 @@
 
             var lbl = document.createElement("div");
             lbl.className = "stat-bar-label";
-            var spanLeft = document.createElement("span");
-            spanLeft.textContent = item.label;
-            var spanRight = document.createElement("span");
-            spanRight.textContent = item.count + " (" + pct + "%)";
-            lbl.appendChild(spanLeft);
-            lbl.appendChild(spanRight);
+
+                    var leftSpan = document.createElement("span");
+                    leftSpan.textContent = r.topic;
+
+                    var rightSpan = document.createElement("span");
+                    rightSpan.textContent = r.pct + "% (" + r.correct + "/" + r.total + ")";
+
+                    lbl.appendChild(leftSpan);
+                    lbl.appendChild(rightSpan);
+
+                    var track = document.createElement("div");
+                    track.className = "stat-bar-track";
+
+                    var fill = document.createElement("div");
+                    fill.className = "stat-bar-fill";
+                    fill.style.width = r.pct + "%";
+                    fill.style.background = barColor;
+
+                    track.appendChild(fill);
+                    row.appendChild(lbl);
+                    row.appendChild(track);
+                    topicEl.appendChild(row);
+                });
+            }
+        }
+
+        var tbody = document.getElementById("analytics-recent-tbody");
+        if (tbody) {
+            tbody.innerHTML = "";
+            if (logs.length === 0) {
+                var emptyRow = document.createElement("tr");
+                var emptyCell = document.createElement("td");
+                emptyCell.colSpan = 6;
+                emptyCell.style.textAlign = "center";
+                emptyCell.style.color = "#64748b";
+                emptyCell.textContent = "No match analytics recorded yet.";
+                emptyRow.appendChild(emptyCell);
+                tbody.appendChild(emptyRow);
+            } else {
+                logs.slice(0, 15).forEach(function(m) {
+                    var tr = document.createElement("tr");
+
+                    var tdDate = document.createElement("td");
+                    tdDate.textContent = m.dateStr || (m.timestamp ? new Date(m.timestamp).toLocaleDateString() : "-");
+
+                    var tdLevel = document.createElement("td");
+                    tdLevel.textContent = (m.level || "easy").toUpperCase();
+
+                    var tdMode = document.createElement("td");
+                    tdMode.textContent = m.mode === "individual" ? "Individual" : (m.mode === "live" ? "Live Zoom" : "Single Screen");
+
+                    var tdPlayers = document.createElement("td");
+                    tdPlayers.textContent = m.participants || 2;
+
+                    var tdAcc = document.createElement("td");
+                    tdAcc.textContent = (typeof m.accuracyPct === "number" ? m.accuracyPct : 0) + "%";
+
+                    var tdWinner = document.createElement("td");
+                    tdWinner.textContent = m.champion || "-";
+
+                    tr.appendChild(tdDate);
+                    tr.appendChild(tdLevel);
+                    tr.appendChild(tdMode);
+                    tr.appendChild(tdPlayers);
+                    tr.appendChild(tdAcc);
+                    tr.appendChild(tdWinner);
+                    tbody.appendChild(tr);
+                });
+            }
+        }
+    }
+
+    function renderStatBars(containerId, items, totalCount) {
+        var container = document.getElementById(containerId);
+        if (!container) return;
+        container.innerHTML = "";
+        items.forEach(function(item) {
+            var pct = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0;
+
+            var row = document.createElement("div");
+            row.className = "stat-bar-row";
+
+            var lbl = document.createElement("div");
+            lbl.className = "stat-bar-label";
+
+            var leftSpan = document.createElement("span");
+            leftSpan.textContent = item.label;
+
+            var rightSpan = document.createElement("span");
+            rightSpan.textContent = item.count + " (" + pct + "%)";
+
+            lbl.appendChild(leftSpan);
+            lbl.appendChild(rightSpan);
 
             var track = document.createElement("div");
             track.className = "stat-bar-track";
@@ -6569,454 +6656,495 @@
             var fill = document.createElement("div");
             fill.className = "stat-bar-fill";
             fill.style.width = pct + "%";
-            fill.style.background = item.color;
+            if (item.color) fill.style.background = item.color;
 
             track.appendChild(fill);
             row.appendChild(lbl);
             row.appendChild(track);
-            el.appendChild(row);
+            container.appendChild(row);
         });
     }
 
-    function exportAnalyticsCsv() {
-        if (!cachedAnalyticsLogs || cachedAnalyticsLogs.length === 0) {
-            alert("No analytics data available to export yet.");
-            return;
+    function loadAndRenderUsageAnalytics() {
+        var localLogs = getLocalAnalyticsLogs();
+        renderAnalyticsLogsToUI(localLogs);
+
+        if (isFirebaseReady && firebaseDb) {
+            firebaseDb.ref("analytics/matches").limitToLast(200).once("value", function(snap) {
+                var val = snap.val();
+                if (!val) return;
+                var cloudLogs = Object.keys(val).map(function(k) { return val[k]; }).filter(Boolean);
+                cloudLogs.sort(function(a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+                if (cloudLogs.length > 0) {
+                    renderAnalyticsLogsToUI(cloudLogs);
+                }
+            });
         }
-        var rows = ["Date,Level,Mode,Participants,Questions,Correct,Accuracy%,Champion,TopicBreakdown"];
-        cachedAnalyticsLogs.forEach(function(m) {
-            var topicSummary = "";
-            if (m.topicStats) {
-                topicSummary = Object.keys(m.topicStats).map(function(tk) {
-                    var st = m.topicStats[tk] || { correct: 0, total: 0 };
-                    var p = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
-                    return tk + ": " + p + "% (" + st.correct + "/" + st.total + ")";
-                }).join(" | ");
-            }
-            rows.push([
-                '"' + (m.dateStr || "") + '"',
-                '"' + (m.level || "") + '"',
-                '"' + (m.mode || "") + '"',
-                m.participants || 0,
+    }
+
+    function exportAnalyticsCsv() {
+        var logs = (cachedAnalyticsLogs && cachedAnalyticsLogs.length > 0)
+            ? cachedAnalyticsLogs
+            : getLocalAnalyticsLogs();
+
+        var csvRows = [
+            ["Date", "Level", "Mode", "Participants", "Questions", "Correct", "Accuracy %", "Winner / Champion"].join(",")
+        ];
+
+        logs.forEach(function(m) {
+            var row = [
+                m.dateStr || (m.timestamp ? new Date(m.timestamp).toLocaleDateString() : ""),
+                (m.level || "").toUpperCase(),
+                m.mode || "",
+                m.participants || 2,
                 m.questionsCount || 0,
                 m.correctCount || 0,
-                m.accuracyPct || 0,
-                '"' + String(m.champion || "").replace(/"/g, '""') + '"',
-                '"' + topicSummary.replace(/"/g, '""') + '"'
-            ].join(","));
+                (typeof m.accuracyPct === "number" ? m.accuracyPct : 0) + "%",
+                m.champion || ""
+            ].map(function(cell) {
+                return '"' + String(cell).replace(/"/g, '""') + '"';
+            });
+            csvRows.push(row.join(","));
         });
-        var blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+
+        var blob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url;
-        a.download = "tajweed_halaqah_usage_analytics.csv";
+        a.download = "tajweed_halaqah_analytics.csv";
         a.click();
         URL.revokeObjectURL(url);
     }
 
+    // =========================================================================
+    // MATCH SUMMARY & RESTART FLOW
+    // =========================================================================
     function showSummary() {
         clearInterval(timerInterval);
         clearInterval(autoAdvanceTimeout);
         stopHusaryAudio();
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
+
         document.getElementById("quiz-container").style.display = "none";
-        document.getElementById("live-stats").style.display = "none";
         document.getElementById("lifeline-bar").style.display = "none";
         document.getElementById("timer-bar-container").style.display = "none";
         document.getElementById("summary-container").style.display = "block";
-        
-        var winnerBox = document.getElementById("winner-announcement");
-        var details = document.getElementById("final-details");
-        var meta = document.getElementById("match-meta-details");
+
+        var winnerEl = document.getElementById("winner-announcement");
+        var detailsEl = document.getElementById("final-details");
+        var metaEl = document.getElementById("match-meta-details");
         var indivBox = document.getElementById("indiv-final-standings-box");
         var indivList = document.getElementById("indiv-final-list");
 
         if (selectedPlayMode === "individual") {
-            var ranked = Object.keys(indivPlayersMap).map(function(id) { return indivPlayersMap[id]; })
-                .sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
+            var ranked = Object.keys(indivPlayersMap).map(function(id) {
+                return indivPlayersMap[id];
+            }).sort(function(a, b) { return (b.score || 0) - (a.score || 0); });
 
             if (ranked.length > 0) {
-                winnerBox.textContent = "🏆 Champion: " + ranked[0].name + " (" + (ranked[0].score || 0) + " pts)!";
-                details.textContent = "Top 3 Students synced to Cloud Leaderboard!";
-                ranked.slice(0, 3).forEach(function(st, idx) {
-                    setTimeout(function() { syncScoreToSheet(st.name, st.score || 0); }, idx * 600);
-                });
+                winnerEl.textContent = "🏆 Champion: " + ranked[0].name + " (" + (ranked[0].score || 0) + " pts)!";
+                detailsEl.textContent = ranked.length + " Students Participated • Top Score: " + (ranked[0].score || 0) + " pts";
             } else {
-                winnerBox.textContent = "🏆 Match Completed!";
-                details.textContent = "No individual student scores recorded.";
+                winnerEl.textContent = "🏆 Challenge Completed!";
+                detailsEl.textContent = "Individual Student Mode";
             }
+            metaEl.textContent = "Individual Student Mode • Level: " + currentPathName.toUpperCase() + " • Questions: " + matchHistory.length;
 
-            indivBox.style.display = "block";
             indivList.innerHTML = "";
             ranked.forEach(function(st, idx) {
                 var row = document.createElement("div");
                 row.className = "indiv-podium-row";
+
                 var leftSpan = document.createElement("span");
                 var rankStrong = document.createElement("strong");
                 rankStrong.textContent = "#" + (idx + 1);
                 leftSpan.appendChild(rankStrong);
                 leftSpan.appendChild(document.createTextNode(" " + st.name + " (Max Streak: 🔥 " + (st.maxStreak || 0) + ")"));
+
                 var rightStrong = document.createElement("strong");
                 rightStrong.textContent = (st.score || 0) + " pts";
+
                 row.appendChild(leftSpan);
                 row.appendChild(rightStrong);
                 indivList.appendChild(row);
+
+                if (idx < 5 && st.name && (st.score || 0) > 0) {
+                    syncScoreToSheet(st.name, st.score);
+                }
             });
-            meta.textContent = "Individual Student Mode • Level: " + currentPathName.toUpperCase();
+            indivBox.style.display = ranked.length > 0 ? "block" : "none";
         } else {
             indivBox.style.display = "none";
-            if (score1 > score2) winnerBox.textContent = "🏆 " + team1Name + " Wins!";
-            else if (score2 > score1) winnerBox.textContent = "🏆 " + team2Name + " Wins!";
-            else winnerBox.textContent = "🤝 Draw Game! / تعادل رائع!";
-            
-            details.textContent = team1Name + ": " + score1 + " pts  |  " + team2Name + ": " + score2 + " pts";
-            meta.textContent = "Best Streaks: " + team1Name + " (🔥 " + maxStreak1 + ") • " + team2Name + " (🔥 " + maxStreak2 + ") • Level: " + currentPathName.toUpperCase();
-
-            syncScoreToSheet(team1Name, score1);
-            setTimeout(function() { syncScoreToSheet(team2Name, score2); }, 600);
+            if (score1 > score2) {
+                winnerEl.textContent = "🏆 " + team1Name + " Wins! / فاز الفريق الأول!";
+            } else if (score2 > score1) {
+                winnerEl.textContent = "🏆 " + team2Name + " Wins! / فاز الفريق الثاني!";
+            } else {
+                winnerEl.textContent = "🤝 Draw Game! / تعادل رائع!";
+            }
+            detailsEl.textContent = team1Name + ": " + score1 + " pts  |  " + team2Name + ": " + score2 + " pts";
+            metaEl.textContent = "Best Streaks: " + team1Name + " (🔥 " + maxStreak1 + ") • " + team2Name + " (🔥 " + maxStreak2 + ") • Level: " + currentPathName.toUpperCase();
         }
 
-        if (liveRoomRef) {
-            var roomToClean = liveRoomRef;
-            roomToClean.update({
+        evaluateMatchMasteryBadges();
+        renderMatchReviewList();
+        fetchLiveLeaderboard();
+        recordMatchAnalyticsToFirebase();
+        playSound("correct");
+        launchWinnerConfetti();
+
+        if ((selectedPlayMode === "live" || selectedPlayMode === "individual") && liveRoomRef) {
+            var roomRefToClose = liveRoomRef;
+            roomRefToClose.update({
                 status: "finished",
-                levelName: currentPathName,
-                totalQuestions: activePath.length,
                 score1: score1,
                 score2: score2,
                 maxStreak1: maxStreak1,
                 maxStreak2: maxStreak2,
-                matchHistory: matchHistory,
-                students: indivPlayersMap
+                students: indivPlayersMap,
+                matchHistory: matchHistory
             });
-            // Remove finished room from Firebase 60 seconds after students view final scores
-            clearTimeout(roomCleanupTimeout);
             roomCleanupTimeout = setTimeout(function() {
-                roomToClean.remove();
+                if (roomRefToClose) roomRefToClose.remove();
             }, 60000);
         }
 
-        recordMatchAnalyticsToFirebase();
-        evaluateMatchMasteryBadges();
-        renderMatchReviewList();
-        var hasWinner = (selectedPlayMode === "individual")
-            ? (Object.keys(indivPlayersMap || {}).length > 0)
-            : (score1 !== score2 || score1 > 0);
-        var badgesBox = document.getElementById("match-unlocked-badges-box");
-        var unlockedAny = badgesBox && badgesBox.style.display !== "none";
-        if (hasWinner || unlockedAny) {
-            launchWinnerConfetti();
+        if (firebaseAnalytics) {
+            try {
+                firebaseAnalytics.logEvent("complete_tajweed_match", {
+                    level: currentPathName,
+                    mode: selectedPlayMode,
+                    questions: matchHistory.length
+                });
+            } catch (e) {}
         }
-        setTimeout(fetchLiveLeaderboard, 1300);
     }
 
     function restartGame() {
         clearInterval(timerInterval);
         clearInterval(autoAdvanceTimeout);
-        isTieBreakerRound = false;
-        reserveTieBreakerPool = [];
-        lastEvaluatedQIndex = -1;
-        if (liveRoomRef) {
-            try {
-
-                liveRoomRef.remove();
-            } catch (e) {}
-        }
         cleanupFirebaseListeners();
+
         liveRoomCode = null;
         playerRoomCode = null;
-        roomLimitAudioReplays = false;
-        try { husaryPreloadAudio.removeAttribute("src"); husaryPreloadAudio.load(); } catch (e) {}
-        var restartLifelineEl = document.getElementById("host-live-lifeline-status");
-        if (restartLifelineEl) {
-            restartLifelineEl.textContent = "";
-            restartLifelineEl.style.display = "none";
-        }
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
-        if (window.location.search) {
-            try { window.history.replaceState({}, document.title, window.location.pathname); } catch (e) {}
-        }
-        document.getElementById("summary-container").style.display = "none";
-        document.getElementById("quiz-container").style.display = "none";
+        playerCurrentQIndex = -1;
+        playerHasAnsweredCurrent = false;
+        isTieBreakerRound = false;
+        currentQuestion = 0;
+        score1 = 0;
+        score2 = 0;
+        streak1 = 0;
+        streak2 = 0;
+        maxStreak1 = 0;
+        maxStreak2 = 0;
+        matchHistory = [];
+
         document.getElementById("setup-container").style.display = "none";
         document.getElementById("lobby-container").style.display = "none";
         document.getElementById("player-join-container").style.display = "none";
         document.getElementById("player-game-container").style.display = "none";
+        document.getElementById("quiz-container").style.display = "none";
+        document.getElementById("summary-container").style.display = "none";
         document.getElementById("live-stats").style.display = "none";
         document.getElementById("lifeline-bar").style.display = "none";
         document.getElementById("timer-bar-container").style.display = "none";
+        document.getElementById("host-indiv-podium").style.display = "none";
+        document.getElementById("indiv-final-standings-box").style.display = "none";
         document.getElementById("menu-container").style.display = "block";
+
+        try {
+            if (window.location.search) {
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        } catch (e) {}
+
         updateMenuSubtitle();
     }
 
+    // =========================================================================
+    // ADMIN CUSTOM QUESTION BUILDER, SPOT-THE-RULE EDITOR & EXPORT
+    // =========================================================================
     var currentAdminQType = "mcq";
-    var editingCustomQRef = null;
+    var editingCustomQuestionState = null;
 
     function setAdminQuestionType(qType) {
         currentAdminQType = (qType === "spot-word") ? "spot-word" : "mcq";
         var btnMcq = document.getElementById("qtype-btn-mcq");
         var btnSpot = document.getElementById("qtype-btn-spot");
-        var mcqWrap = document.getElementById("admin-mcq-options-wrap");
         var spotBox = document.getElementById("admin-spot-builder");
+        var mcqWrap = document.getElementById("admin-mcq-options-wrap");
+
         if (btnMcq) btnMcq.classList.toggle("active", currentAdminQType === "mcq");
         if (btnSpot) btnSpot.classList.toggle("active", currentAdminQType === "spot-word");
-        if (mcqWrap) mcqWrap.style.display = (currentAdminQType === "mcq") ? "block" : "none";
         if (spotBox) spotBox.style.display = (currentAdminQType === "spot-word") ? "block" : "none";
+        if (mcqWrap) mcqWrap.style.display = (currentAdminQType === "mcq") ? "block" : "none";
+
+        if (currentAdminQType === "spot-word") {
+            var currentIdx = parseInt(document.getElementById("spot-correct-index").value, 10);
+            renderSpotBuilderWords(isNaN(currentIdx) ? -1 : currentIdx);
+        }
     }
 
-    function renderSpotBuilderWords(preselectIdx) {
-        var inputEl = document.getElementById("spot-ayah-input");
-        var chipsEl = document.getElementById("spot-builder-chips");
+    function renderSpotBuilderWords(selectedIdx) {
+        var ayahInput = document.getElementById("spot-ayah-input");
+        var chipsContainer = document.getElementById("spot-builder-chips");
         var hiddenIdx = document.getElementById("spot-correct-index");
-        if (!inputEl || !chipsEl || !hiddenIdx) return;
-        var raw = (inputEl.value || "").trim();
-        var words = raw ? raw.split(/\s+/) : [];
-        if (typeof preselectIdx === "number") {
-            hiddenIdx.value = String(preselectIdx);
-        } else if (parseInt(hiddenIdx.value, 10) >= words.length) {
+        if (!ayahInput || !chipsContainer) return;
+
+        var tokens = ayahInput.value.trim().split(/\s+/).filter(Boolean);
+        chipsContainer.innerHTML = "";
+
+        if (tokens.length === 0) {
             hiddenIdx.value = "-1";
-        }
-        var selected = parseInt(hiddenIdx.value, 10);
-        chipsEl.innerHTML = "";
-        if (words.length === 0) {
-            chipsEl.innerHTML = '<span style="font-size:0.84em; color:#64748b;">Words will appear here as tappable chips...</span>';
             return;
         }
-        words.forEach(function(w, idx) {
-            var chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = "spot-builder-chip" + (idx === selected ? " selected" : "");
-            chip.setAttribute("data-action", "select-spot-builder-word");
-            chip.setAttribute("data-word-index", idx);
-            chip.textContent = w;
-            chipsEl.appendChild(chip);
+
+        var validSel = (typeof selectedIdx === "number" && selectedIdx >= 0 && selectedIdx < tokens.length) ? selectedIdx : -1;
+        hiddenIdx.value = String(validSel);
+
+        tokens.forEach(function(word, idx) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "spot-builder-chip" + (idx === validSel ? " selected" : "");
+            btn.setAttribute("data-action", "select-spot-builder-word");
+            btn.setAttribute("data-word-index", idx);
+            btn.textContent = word;
+            chipsContainer.appendChild(btn);
         });
     }
 
     var spotAyahInputEl = document.getElementById("spot-ayah-input");
     if (spotAyahInputEl) {
-        spotAyahInputEl.addEventListener("input", function() { renderSpotBuilderWords(); });
+        spotAyahInputEl.addEventListener("input", function() {
+            var prevIdx = parseInt(document.getElementById("spot-correct-index").value, 10);
+            renderSpotBuilderWords(isNaN(prevIdx) ? -1 : prevIdx);
+        });
     }
 
-    function resetAdminQuestionForm() {
+    function startEditCustomQuestion(track, idx, fbKey) {
+        var list = (cloudCustomQuestions[track] && cloudCustomQuestions[track].length > 0)
+            ? cloudCustomQuestions[track]
+            : JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+
+        var targetIdx = idx;
+        if (fbKey) {
+            var foundByKey = list.findIndex(function(item) { return item && item._fbKey === fbKey; });
+            if (foundByKey !== -1) targetIdx = foundByKey;
+        }
+        var qObj = list[targetIdx];
+        if (!qObj) return;
+
+        editingCustomQuestionState = {
+            track: track,
+            index: targetIdx,
+            fbKey: fbKey || qObj._fbKey || ""
+        };
+
+        document.getElementById("q-track").value = track;
+        document.getElementById("q-topic").value = qObj.topic || "";
+        document.getElementById("q-husary-code").value = qObj.husaryCode || "";
+        document.getElementById("q-husary-label").value = qObj.husaryLabel || "";
+        document.getElementById("q-text-en").value = qObj.qEn || "";
+        document.getElementById("q-text-ar").value = qObj.qAr || "";
+        document.getElementById("q-exp").value = qObj.explanation || "";
+
+        if (qObj.type === "spot-word") {
+            setAdminQuestionType("spot-word");
+            var ayahWords = (qObj.options || []).map(function(o) { return o.ar || o.en; }).join(" ");
+            document.getElementById("spot-ayah-input").value = ayahWords;
+            renderSpotBuilderWords(typeof qObj.correct === "number" ? qObj.correct : -1);
+        } else {
+            setAdminQuestionType("mcq");
+            for (var i = 0; i < 4; i++) {
+                var opt = (qObj.options && qObj.options[i]) ? qObj.options[i] : { en: "", ar: "" };
+                document.getElementById("opt-en-" + i).value = opt.en || "";
+                document.getElementById("opt-ar-" + i).value = opt.ar || "";
+            }
+            document.getElementById("q-correct").value = String(typeof qObj.correct === "number" ? qObj.correct : 0);
+        }
+
+        document.getElementById("admin-save-q-btn").textContent = "💾 Update & Sync Question / تحديث السؤال";
+        document.getElementById("admin-cancel-edit-btn").style.display = "inline-block";
+        document.getElementById("q-track").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function cancelEditCustomQuestion() {
+        editingCustomQuestionState = null;
         document.getElementById("q-topic").value = "";
         document.getElementById("q-husary-code").value = "";
         document.getElementById("q-husary-label").value = "";
         document.getElementById("q-text-en").value = "";
         document.getElementById("q-text-ar").value = "";
-        for (var j = 0; j < 4; j++) {
-            document.getElementById("opt-en-" + j).value = "";
-            document.getElementById("opt-ar-" + j).value = "";
+        document.getElementById("q-exp").value = "";
+        document.getElementById("spot-ayah-input").value = "";
+        document.getElementById("spot-builder-chips").innerHTML = "";
+        document.getElementById("spot-correct-index").value = "-1";
+
+        for (var i = 0; i < 4; i++) {
+            document.getElementById("opt-en-" + i).value = "";
+            document.getElementById("opt-ar-" + i).value = "";
         }
         document.getElementById("q-correct").value = "0";
-        document.getElementById("q-exp").value = "";
-        var spotIn = document.getElementById("spot-ayah-input");
-        if (spotIn) spotIn.value = "";
-        var spotIdx = document.getElementById("spot-correct-index");
-        if (spotIdx) spotIdx.value = "-1";
-        renderSpotBuilderWords(-1);
-    }
-
-    function startEditCustomQuestion(track, idx, fbKey) {
-        var stored = (cloudCustomQuestions[track] && cloudCustomQuestions[track].length > 0)
-            ? cloudCustomQuestions[track]
-            : JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
-        var q = stored[idx];
-        if (!q) return;
-
-        editingCustomQRef = { track: track, index: idx, fbKey: fbKey || q._fbKey || "" };
-        document.getElementById("q-track").value = track;
-        document.getElementById("q-topic").value = q.topic || "";
-        document.getElementById("q-husary-code").value = q.husaryCode || "";
-        document.getElementById("q-husary-label").value = q.husaryLabel || "";
-        document.getElementById("q-text-en").value = q.qEn || "";
-        document.getElementById("q-text-ar").value = q.qAr || "";
-        document.getElementById("q-exp").value = q.explanation || "";
-
-        if (q.type === "spot-word") {
-            setAdminQuestionType("spot-word");
-            var ayahText = (q.options || []).map(function(o) { return o.ar || o.en || ""; }).join(" ");
-            document.getElementById("spot-ayah-input").value = ayahText;
-            renderSpotBuilderWords(typeof q.correct === "number" ? q.correct : 0);
-        } else {
-            setAdminQuestionType("mcq");
-            for (var i = 0; i < 4; i++) {
-                var opt = (q.options && q.options[i]) ? q.options[i] : { en: "", ar: "" };
-                document.getElementById("opt-en-" + i).value = opt.en || "";
-                document.getElementById("opt-ar-" + i).value = opt.ar || "";
-            }
-            document.getElementById("q-correct").value = String(typeof q.correct === "number" ? q.correct : 0);
-        }
-
-        var saveBtn = document.getElementById("admin-save-q-btn");
-        var cancelBtn = document.getElementById("admin-cancel-edit-btn");
-        if (saveBtn) saveBtn.textContent = "💾 Update Question / تحديث السؤال";
-        if (cancelBtn) cancelBtn.style.display = "inline-block";
-        document.getElementById("q-track").scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-
-    function cancelEditCustomQuestion() {
-        editingCustomQRef = null;
-        resetAdminQuestionForm();
         setAdminQuestionType("mcq");
-        var saveBtn = document.getElementById("admin-save-q-btn");
-        var cancelBtn = document.getElementById("admin-cancel-edit-btn");
-        if (saveBtn) saveBtn.textContent = "Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال";
-        if (cancelBtn) cancelBtn.style.display = "none";
+
+        document.getElementById("admin-save-q-btn").textContent = "Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال";
+        document.getElementById("admin-cancel-edit-btn").style.display = "none";
     }
 
     function addCustomQuestion() {
         var track = document.getElementById("q-track").value;
-        var topic = document.getElementById("q-topic").value.trim() || (currentAdminQType === "spot-word" ? "🎯 Spot-the-Rule in the Ayah / حدد الكلمة في الآية" : "Custom / مخصص");
-        var husaryCode = document.getElementById("q-husary-code").value.trim();
+        var topic = document.getElementById("q-topic").value.trim() || "Custom / مخصص";
+        var rawHusary = document.getElementById("q-husary-code").value.trim();
         var husaryLabel = document.getElementById("q-husary-label").value.trim();
         var qEn = document.getElementById("q-text-en").value.trim();
         var qAr = document.getElementById("q-text-ar").value.trim();
-        var exp = document.getElementById("q-exp").value.trim() || "No explanation / لا توجد ملاحظة.";
+        var explanation = document.getElementById("q-exp").value.trim() || "No explanation provided. / لا توجد ملاحظة.";
 
-        var newQ = null;
+        if (!qEn && !qAr) {
+            alert("Please enter the question text in English or Arabic! / أدخل نص السؤال");
+            return;
+        }
+
+        if (rawHusary && /^\d+$/.test(rawHusary) && rawHusary.length < 6) {
+            rawHusary = ("000000" + rawHusary).slice(-6);
+        }
+        if (rawHusary && rawHusary.length !== 6) {
+            alert("Al-Husary Ayah Code must be 6 digits (SSSAAA, e.g., 112001) or left blank.");
+            return;
+        }
+
+        var options = [];
+        var correctIdx = 0;
+
         if (currentAdminQType === "spot-word") {
-            var ayahRaw = (document.getElementById("spot-ayah-input").value || "").trim();
-            var words = ayahRaw ? ayahRaw.split(/\s+/) : [];
-            var spotCorrect = parseInt(document.getElementById("spot-correct-index").value, 10);
-            if (!qEn || !qAr || words.length < 2 || isNaN(spotCorrect) || spotCorrect < 0 || spotCorrect >= words.length) {
-                alert("For Spot-the-Rule, enter the English & Arabic prompt, paste an Ayah with at least 2 words, and tap the target word! / يرجى إدخال السؤال والآية واختيار الكلمة المستهدفة.");
+            var tokens = document.getElementById("spot-ayah-input").value.trim().split(/\s+/).filter(Boolean);
+            var spotIdx = parseInt(document.getElementById("spot-correct-index").value, 10);
+            if (tokens.length < 2) {
+                alert("Please enter an Arabic Ayah with at least 2 words! / أدخل آية من كلمتين على الأقل");
                 return;
             }
-            newQ = {
-                type: "spot-word",
-                topic: topic,
-                husaryCode: husaryCode.length === 6 ? husaryCode : "",
-                husaryLabel: husaryLabel,
-                qEn: qEn,
-                qAr: qAr,
-                options: words.map(function(w) { return { en: w, ar: w }; }),
-                correct: spotCorrect,
-                explanation: exp
-            };
+            if (isNaN(spotIdx) || spotIdx < 0 || spotIdx >= tokens.length) {
+                alert("Please tap the target word in the Ayah to mark it as the correct answer! / اختر الكلمة الصحيحة من الآية");
+                return;
+            }
+            options = tokens.map(function(w) { return { en: w, ar: w }; });
+            correctIdx = spotIdx;
         } else {
-            var opt0En = document.getElementById("opt-en-0").value.trim();
-            var opt0Ar = document.getElementById("opt-ar-0").value.trim();
-            var opt1En = document.getElementById("opt-en-1").value.trim();
-            var opt1Ar = document.getElementById("opt-ar-1").value.trim();
-            var opt2En = document.getElementById("opt-en-2").value.trim();
-            var opt2Ar = document.getElementById("opt-ar-2").value.trim();
-            var opt3En = document.getElementById("opt-en-3").value.trim();
-            var opt3Ar = document.getElementById("opt-ar-3").value.trim();
-            var correct = parseInt(document.getElementById("q-correct").value, 10);
-            if (!qEn || !qAr || !opt0En || !opt0Ar || !opt1En || !opt1Ar || !opt2En || !opt2Ar || !opt3En || !opt3Ar) {
-                alert("Please enter the question and all 4 options in both English and Arabic! / يرجى ملء السؤال وجميع الخيارات الأربعة بالإنجليزية والعربية.");
-                return;
+            for (var i = 0; i < 4; i++) {
+                var oEn = document.getElementById("opt-en-" + i).value.trim();
+                var oAr = document.getElementById("opt-ar-" + i).value.trim();
+                if (!oEn && !oAr) {
+                    alert("Please fill all 4 options! / يرجى تعبئة جميع الخيارات الأربعة");
+                    return;
+                }
+                options.push({ en: oEn || oAr, ar: oAr || oEn });
             }
-            newQ = {
-                type: "mcq",
-                topic: topic,
-                husaryCode: husaryCode.length === 6 ? husaryCode : "",
-                husaryLabel: husaryLabel,
-                qEn: qEn,
-                qAr: qAr,
-                options: [
-                    {en: opt0En, ar: opt0Ar},
-                    {en: opt1En, ar: opt1Ar},
-                    {en: opt2En, ar: opt2Ar},
-                    {en: opt3En, ar: opt3Ar}
-                ],
-                correct: correct,
-                explanation: exp
-            };
+            correctIdx = parseInt(document.getElementById("q-correct").value, 10) || 0;
         }
 
-        var wasEditing = Boolean(editingCustomQRef);
-        if (wasEditing) {
-            var oldTrack = editingCustomQRef.track;
-            var oldIdx = editingCustomQRef.index;
-            var oldFbKey = editingCustomQRef.fbKey;
-            if (isFirebaseReady && firebaseDb && oldFbKey) {
-                if (oldTrack === track) {
-                    firebaseDb.ref("customQuestions/" + track + "/" + oldFbKey).set(newQ);
-                } else {
-                    firebaseDb.ref("customQuestions/" + oldTrack + "/" + oldFbKey).remove();
-                    firebaseDb.ref("customQuestions/" + track).push(newQ);
-                }
-            } else {
-                var oldArr = JSON.parse(localStorage.getItem("tajweed_duallang_" + oldTrack) || "[]");
-                if (oldTrack === track) {
-                    if (oldIdx >= 0 && oldIdx < oldArr.length) oldArr[oldIdx] = newQ;
-                    else oldArr.push(newQ);
-                    localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(oldArr));
-                } else {
-                    if (oldIdx >= 0 && oldIdx < oldArr.length) oldArr.splice(oldIdx, 1);
-                    localStorage.setItem("tajweed_duallang_" + oldTrack, JSON.stringify(oldArr));
-                    var targetArr = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
-                    targetArr.push(newQ);
-                    localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(targetArr));
-                }
-            }
-        } else {
+        var questionPayload = {
+            type: currentAdminQType,
+            topic: topic,
+            husaryCode: rawHusary || "",
+            husaryLabel: husaryLabel,
+            qEn: qEn || qAr,
+            qAr: qAr || qEn,
+            options: options,
+            correct: correctIdx,
+            explanation: explanation
+        };
+
+        var enabledTopics = getEnabledTopicsForLevel(track);
+        if (enabledTopics.indexOf(topic) === -1) {
+            enabledTopics.push(topic);
+            saveEnabledTopicsForLevel(track, enabledTopics);
+        }
+
+        if (editingCustomQuestionState) {
+            var oldTrack = editingCustomQuestionState.track;
+            var oldIdx = editingCustomQuestionState.index;
+            var oldFbKey = editingCustomQuestionState.fbKey;
+
             if (isFirebaseReady && firebaseDb) {
-                firebaseDb.ref("customQuestions/" + track).push(newQ);
-            } else {
-                var existing = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
-                existing.push(newQ);
-                localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(existing));
+                if (oldTrack === track && oldFbKey) {
+                    firebaseDb.ref("customQuestions/" + track + "/" + oldFbKey).set(questionPayload);
+                } else {
+                    if (oldFbKey) {
+                        firebaseDb.ref("customQuestions/" + oldTrack + "/" + oldFbKey).remove();
+                    }
+                    firebaseDb.ref("customQuestions/" + track).push(questionPayload);
+                }
             }
+
+            var oldLocal = JSON.parse(localStorage.getItem("tajweed_duallang_" + oldTrack) || "[]");
+            if (oldTrack === track) {
+                if (oldIdx >= 0 && oldIdx < oldLocal.length) oldLocal[oldIdx] = questionPayload;
+                else oldLocal.push(questionPayload);
+                localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(oldLocal));
+            } else {
+                if (oldIdx >= 0 && oldIdx < oldLocal.length) {
+                    oldLocal.splice(oldIdx, 1);
+                    localStorage.setItem("tajweed_duallang_" + oldTrack, JSON.stringify(oldLocal));
+                }
+                var newLocal = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+                newLocal.push(questionPayload);
+                localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(newLocal));
+            }
+
+            document.getElementById("manage-track-select").value = track;
+            cancelEditCustomQuestion();
+            renderCustomQuestionsList();
+            renderTopicSelectorForLevel();
+            updateLevelMenuBadges();
+            showAdminAlert("✅ Question updated & synced! / تم تحديث السؤال بنجاح!");
+            return;
         }
 
-        var enabled = getEnabledTopicsForLevel(track);
-        if (enabled.indexOf(topic) === -1) {
-            enabled.push(topic);
-            saveEnabledTopicsForLevel(track, enabled);
+        if (isFirebaseReady && firebaseDb) {
+            firebaseDb.ref("customQuestions/" + track).push(questionPayload);
         }
+        var localArr = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+        localArr.push(questionPayload);
+        localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(localArr));
 
-        cancelEditCustomQuestion();
         document.getElementById("manage-track-select").value = track;
-        document.getElementById("topic-filter-track").value = track;
+        cancelEditCustomQuestion();
         renderCustomQuestionsList();
         renderTopicSelectorForLevel();
         updateLevelMenuBadges();
-        showAdminAlert(wasEditing
-            ? "💾 Question updated & synced! / تم تحديث السؤال بنجاح!"
-            : "☁️ Question saved & synced to Firebase Cloud!");
+        showAdminAlert("✅ Question saved & synced to Firebase Cloud! / تم حفظ السؤال ومزامنته!");
     }
 
     function exportCustomQuestions() {
-        function cleanExportList(list) {
-            return list.map(function(item) {
-                var copy = Object.assign({}, item);
-                delete copy._fbKey;
-                return copy;
+        var exportData = { easy: [], advanced: [], expert: [] };
+        ["easy", "advanced", "expert"].forEach(function(lvl) {
+            var source = (cloudCustomQuestions[lvl] && cloudCustomQuestions[lvl].length > 0)
+                ? cloudCustomQuestions[lvl]
+                : JSON.parse(localStorage.getItem("tajweed_duallang_" + lvl) || "[]");
+            exportData[lvl] = source.map(function(item) {
+                var clean = Object.assign({}, item);
+                delete clean._fbKey;
+                return clean;
             });
-        }
-        var data = {
-            easy: cleanExportList((cloudCustomQuestions.easy && cloudCustomQuestions.easy.length > 0) ? cloudCustomQuestions.easy : JSON.parse(localStorage.getItem("tajweed_duallang_easy") || "[]")),
-            advanced: cleanExportList((cloudCustomQuestions.advanced && cloudCustomQuestions.advanced.length > 0) ? cloudCustomQuestions.advanced : JSON.parse(localStorage.getItem("tajweed_duallang_advanced") || "[]")),
-            expert: cleanExportList((cloudCustomQuestions.expert && cloudCustomQuestions.expert.length > 0) ? cloudCustomQuestions.expert : JSON.parse(localStorage.getItem("tajweed_duallang_expert") || "[]"))
-        };
-        var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        });
+
+        var blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url;
-        a.download = "tajweed_cloud_questions.json";
+        a.download = "tajweed_custom_questions.json";
         a.click();
         URL.revokeObjectURL(url);
     }
 
-    function showAdminAlert(text) {
-        var alertBox = document.getElementById("admin-alert");
-        alertBox.textContent = text; 
-        alertBox.style.display = "block";
-        setTimeout(function() { alertBox.style.display = "none"; }, 3000);
+    function showAdminAlert(message) {
+        var alertEl = document.getElementById("admin-alert");
+        if (!alertEl) return;
+        alertEl.textContent = message;
+        alertEl.style.display = "block";
+        setTimeout(function() {
+            alertEl.style.display = "none";
+        }, 3500);
     }
-    window.addEventListener("beforeunload", function(e) {
-        var summaryVisible = document.getElementById("summary-container").style.display === "block";
-        var quizOrLobbyVisible = document.getElementById("quiz-container").style.display === "block" ||
-                                 document.getElementById("lobby-container").style.display === "block";
-        if (liveRoomRef && quizOrLobbyVisible && !summaryVisible) {
-            e.preventDefault();
-            e.returnValue = "A live Tajweed Halaqah room is currently active. Leaving will close the room for all students.";
-            return e.returnValue;
-        }
-    });
 
     updateBadgeNavCounter();
 })();
