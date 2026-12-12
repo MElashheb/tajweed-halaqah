@@ -29,8 +29,6 @@
         .nav-btn { background: #e2e8f0; color: #334155; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; font-family: inherit; font-size: 0.85em; transition: 0.2s; }
         .nav-btn:hover { background: #cbd5e1; }
         .nav-btn.active { background: #2d6a4f; color: white; }
-        .nav-btn.lab-btn { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
-        .nav-btn.lab-btn:hover { background: #fde68a; }
         .nav-btn.join-btn { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
         .nav-btn.join-btn:hover { background: #bfdbfe; }
 
@@ -61,7 +59,7 @@
         .timer-danger { background: #f8d7da; color: #721c24; }
 
         .timer-bar-bg { width: 100%; height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; margin-bottom: 14px; display: none; }
-        .timer-bar-fill { height: 100%; background: #2d6a4f; width: 100%; transition: width 1s linear; }
+        .timer-bar-fill { height: 100%; background: #2d6a4f; width: 100%; transition: width 0.25s linear; }
 
         .topic-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 6px; }
         .topic-tag { display: inline-block; background: #edf2f7; color: #4a5568; font-size: 0.8em; font-weight: 600; padding: 4px 10px; border-radius: 4px; }
@@ -94,7 +92,7 @@
         
         .opt-en { display: block; font-weight: 600; font-size: 0.95em; margin-bottom: 4px; }
         .opt-ar { display: block; color: #0f766e; font-size: 1.25em; font-weight: bold; font-family: 'Amiri', 'Traditional Arabic', 'Scheherazade New', serif; }
-        .team-pick-badges { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+        .team-pick-badges { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; justify-content: center; font-size: 13px; line-height: 1.2; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         .pick-pill-t1 { background: #0284c7; color: #fff; font-size: 0.76em; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
         .pick-pill-t2 { background: #db2777; color: #fff; font-size: 0.76em; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
         .pick-pill-indiv { background: #6d28d9; color: #fff; font-size: 0.76em; font-weight: bold; padding: 2px 8px; border-radius: 10px; }
@@ -1047,24 +1045,6 @@
     var firebaseAnalytics = null;
     var isFirebaseReady = false;
     var cloudCustomQuestions = { easy: [], advanced: [], expert: [] };
-    var firebaseAuthUnsubscribe = null;
-    var firebaseOffsetRef = null;
-    var firebaseCustomQuestionsRef = null;
-
-    function detachGlobalFirebaseListeners() {
-        if (typeof firebaseAuthUnsubscribe === "function") {
-            try { firebaseAuthUnsubscribe(); } catch (e) {}
-            firebaseAuthUnsubscribe = null;
-        }
-        if (firebaseOffsetRef) {
-            try { firebaseOffsetRef.off(); } catch (e) {}
-            firebaseOffsetRef = null;
-        }
-        if (firebaseCustomQuestionsRef) {
-            try { firebaseCustomQuestionsRef.off(); } catch (e) {}
-            firebaseCustomQuestionsRef = null;
-        }
-    }
 
     function initFirebaseFromConfig(cfg, onComplete) {
         if (!cfg || !cfg.databaseURL || !cfg.apiKey) {
@@ -1073,7 +1053,6 @@
             return false;
         }
         try {
-            detachGlobalFirebaseListeners();
             if (firebase.apps.length) {
                 var existingApp = firebase.app();
                 if (existingApp && existingApp.options && existingApp.options.databaseURL !== cfg.databaseURL) {
@@ -1095,7 +1074,7 @@
             firebaseDb = firebase.database();
             if (typeof firebase.auth === "function") {
                 firebaseAuth = firebase.auth();
-                firebaseAuthUnsubscribe = firebaseAuth.onAuthStateChanged(function(user) {
+                firebaseAuth.onAuthStateChanged(function(user) {
                     var userLabel = document.getElementById("admin-logged-in-user");
                     if (userLabel) {
                         userLabel.textContent = (user && !user.isAnonymous) ? ("✅ " + (user.email || user.displayName || "Authenticated")) : "Not signed in";
@@ -1107,8 +1086,7 @@
             }
             isFirebaseReady = true;
             try {
-                firebaseOffsetRef = firebaseDb.ref(".info/serverTimeOffset");
-                firebaseOffsetRef.on("value", function(snap) {
+                firebaseDb.ref(".info/serverTimeOffset").on("value", function(snap) {
                     var offset = snap.val();
                     if (typeof offset === "number") firebaseServerOffsetMs = offset;
                 });
@@ -1126,11 +1104,7 @@
 
     function subscribeToCloudCustomQuestions() {
         if (!isFirebaseReady || !firebaseDb) return;
-        if (firebaseCustomQuestionsRef) {
-            try { firebaseCustomQuestionsRef.off(); } catch (e) {}
-        }
-        firebaseCustomQuestionsRef = firebaseDb.ref("customQuestions");
-        firebaseCustomQuestionsRef.on("value", function(snap) {
+        firebaseDb.ref("customQuestions").on("value", function(snap) {
             var data = snap.val() || {};
             ["easy", "advanced", "expert"].forEach(function(lvl) {
                 var node = data[lvl];
@@ -1192,7 +1166,7 @@
     var currentPlayerHusaryCode = null;
     var husaryPlayCountThisRound = 0;
     var husaryAttemptCounted = false;
-    var husaryPlaybackState = "idle";
+    var husaryAudioState = "idle"; // "idle" | "loading" | "playing" 
 
     function preloadNextHusaryAyah() {
         if (!Array.isArray(activePath)) return;
@@ -1215,35 +1189,33 @@
 
     function refreshHusaryReplayButtons() {
         var limitActive = isAudioReplayLimitEnabled();
-        var limitReached = (limitActive && husaryPlayCountThisRound >= 2);
         var btns = document.querySelectorAll('[data-action="host-play-husary"], [data-action="player-play-husary"]');
         btns.forEach(function(btn) {
             if (!btn.getAttribute("data-orig-label")) {
                 btn.setAttribute("data-orig-label", btn.textContent);
             }
             var suffix = limitActive ? (" (" + husaryPlayCountThisRound + "/2)") : "";
-            if (husaryPlaybackState === "loading") {
+            if (husaryAudioState === "loading") {
                 btn.disabled = true;
-                btn.textContent = "⏳ Loading Audio..." + suffix;
-            } else if (husaryPlaybackState === "playing") {
+                btn.textContent = "⏳ Loading Audio...";
+            } else if (husaryAudioState === "playing") {
+                var limitReached = limitActive && husaryPlayCountThisRound >= 2;
                 btn.disabled = limitReached;
                 btn.textContent = limitReached
-                    ? "🔊 Playing... (2/2)"
+                    ? ("🔊 Playing..." + suffix)
                     : ("🔊 Playing... (Replay)" + suffix);
+            } else if (limitActive && husaryPlayCountThisRound >= 2) {
+                btn.disabled = true;
+                btn.textContent = "🔒 2/2 Listens Used / انتهت مرات الاستماع";
             } else {
-                if (limitReached) {
-                    btn.disabled = true;
-                    btn.textContent = "🔒 2/2 Listens Used / انتهت مرات الاستماع";
-                } else {
-                    btn.disabled = false;
-                    btn.textContent = btn.getAttribute("data-orig-label") + suffix;
-                }
+                btn.disabled = false;
+                btn.textContent = btn.getAttribute("data-orig-label") + suffix;
             }
         });
     }
 
     function setHusaryButtonsState(state) {
-        husaryPlaybackState = state || "idle";
+        husaryAudioState = state || "idle";
         refreshHusaryReplayButtons();
     }
 
@@ -1303,12 +1275,12 @@
         }
         syncReplayCountFromStorage();
         if (countTowardsLimit && isAudioReplayLimitEnabled() && husaryPlayCountThisRound >= 2) {
-            setHusaryButtonsState("idle");
+            refreshHusaryReplayButtons();
             return;
         }
         stopHusaryAudio();
         husaryAttemptCounted = false;
-        if (countTowardsLimit) {
+        if (countTowardsLimit && isAudioReplayLimitEnabled()) {
             husaryPlayCountThisRound++;
             persistReplayCountToStorage();
             husaryAttemptCounted = true;
@@ -2555,7 +2527,7 @@
                 explanation: "Originally (تَأْمَنُنَا), Hafs recites (تَأْمَنَّا) with either Ishmam during Ghunnah or Ikhtilas of the first Noon's Dammah. / يقرأ حفص (تَأْمَنَّا) بالإشمام أو الاختلاس (الروم)."
             },
             {
-                topic: "Naql (Vowel Transfer) / النقل عند حفص",
+                topic: "Hamzat Al-Wasl & Iltiqa' As-Sakinayn / همزة الوصل والتقاء الساكنين (بِئْسَ الِاسْمُ)",
                 qEn: "In Surah Al-Hujurat (بِئْسَ الِاسْمُ الْفُسُوقُ بَعْدَ الْإِيمَانِ — 49:11), how is the word (الِاسْمُ) recited when connecting from (بِئْسَ) AND when starting directly from (الِاسْمُ) in Hafs?",
                 qAr: "في سورة الحجرات (بِئْسَ الِاسْمُ الْفُسُوقُ بَعْدَ الْإِيمَانِ — 49:11)، كيف تُقرأ كلمة (الِاسْمُ) وصلاً وابتداءً برواية حفص؟",
                 options: [
@@ -2649,13 +2621,29 @@
     };
 
     // Google Sheets Question Bank State & Sync
+    function safeGetLocalArray(storageKey) {
+        try {
+            var parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function sanitizeQuestionBatch(list) {
+        if (!Array.isArray(list)) return [];
+        return list.map(function(q) {
+            return sanitizeImportedQuestion(q);
+        }).filter(Boolean);
+    }
+
     var sheetQuestions = { easy: [], advanced: [], expert: [] };
     try {
         var cachedGs = JSON.parse(localStorage.getItem("tajweed_gs_questions") || "null");
         if (cachedGs && typeof cachedGs === "object") {
-            sheetQuestions.easy = Array.isArray(cachedGs.easy) ? cachedGs.easy : [];
-            sheetQuestions.advanced = Array.isArray(cachedGs.advanced) ? cachedGs.advanced : [];
-            sheetQuestions.expert = Array.isArray(cachedGs.expert) ? cachedGs.expert : [];
+            sheetQuestions.easy = sanitizeQuestionBatch(cachedGs.easy);
+            sheetQuestions.advanced = sanitizeQuestionBatch(cachedGs.advanced);
+            sheetQuestions.expert = sanitizeQuestionBatch(cachedGs.expert);
         }
     } catch (e) {}
 
@@ -2669,7 +2657,7 @@
             .then(function(data) {
                 if (!data || typeof data !== "object") return;
                 ["easy", "advanced", "expert"].forEach(function(lvl) {
-                    sheetQuestions[lvl] = Array.isArray(data[lvl]) ? data[lvl] : [];
+                    sheetQuestions[lvl] = sanitizeQuestionBatch(data[lvl]);
                 });
                 localStorage.setItem("tajweed_gs_questions", JSON.stringify(sheetQuestions));
                 updateLevelMenuBadges();
@@ -2695,13 +2683,13 @@
         var baseList = dualLanguagePaths[level] || [];
         var customList = (cloudCustomQuestions[level] && cloudCustomQuestions[level].length > 0)
             ? cloudCustomQuestions[level]
-            : JSON.parse(localStorage.getItem("tajweed_duallang_" + level) || "[]");
+            : safeGetLocalArray("tajweed_duallang_" + level);
         var gsList = sheetQuestions[level] || [];
         var merged = baseList.concat(customList).concat(gsList);
         var seen = {};
         return merged.filter(function(q) {
-            if (!q || (!q.qEn && !q.qAr)) return false;
-            var key = (q.qEn || q.qAr).trim().toLowerCase();
+            if (!q || !q.qEn) return false;
+            var key = q.qEn.trim().toLowerCase();
             if (seen[key]) return false;
             seen[key] = true;
             return true;
@@ -2818,7 +2806,6 @@
     var selectedPlayMode = "local"; // "local", "live" (2-team), or "individual" (solo)
     var liveRoomCode = null;
     var liveRoomRef = null;
-    var liveAnswersRef = null;
     var liveRoundResolved = false;
     var lastEvaluatedQIndex = -1;
     var autoAdvanceTimeout = null;
@@ -2827,12 +2814,15 @@
 
     // Player Client State
     var playerRoomCode = null;
+    var isCreatingLiveLobby = false;
+    var playerTimerExpired = false;
+    var localRoundActive = false;
+    var lastMatchEarnedBadges = [];
     var playerRole = "team"; // "team" or "individual"
     var playerTeamNumber = 1;
     var playerStudentId = null;
     var playerStudentName = "";
     var playerRoomRef = null;
-    var playerRoomStatus = "lobby";
     var playerCurrentQIndex = -1;
     var playerHasAnsweredCurrent = false;
     var playerTimerInterval = null;
@@ -2843,9 +2833,6 @@
     var activePath = [];
     var reserveTieBreakerPool = [];
     var isTieBreakerRound = false;
-    var localTieBreakerSecondTurnPending = false;
-    var extraTimeUsedThisQuestion = false;
-    var lastMatchEarnedBadges = [];
     var currentQuestion = 0;
     var score1 = 0;
     var score2 = 0;
@@ -2886,10 +2873,6 @@
     // =========================================================================
     function cleanupFirebaseListeners() {
         stopHusaryAudio();
-        if (liveAnswersRef) {
-            try { liveAnswersRef.off(); } catch (e) {}
-            liveAnswersRef = null;
-        }
         if (liveRoomRef) {
             liveRoomRef.child("players").off();
             liveRoomRef.child("students").off();
@@ -2906,6 +2889,11 @@
         clearTimeout(roomCleanupTimeout);
         roomCleanupTimeout = null;
         clearInterval(playerTimerInterval);
+        playerRoomCode = null;
+        playerCurrentQIndex = -1;
+        playerHasAnsweredCurrent = false;
+        playerTimerExpired = false;
+        roomLimitAudioReplays = false;
     }
 
     function formatQuestionEntry(q) {
@@ -2967,14 +2955,9 @@
         reserveTieBreakerPool = leftoverPool.map(formatQuestionEntry);
         isTieBreakerRound = false;
 
-        function getClampedTimerSec(key, fallback) {
-            var v = parseInt(localStorage.getItem(key) || String(fallback), 10);
-            if (isNaN(v)) v = fallback;
-            return Math.min(180, Math.max(5, v));
-        }
-        if (currentPathName === 'easy') timeLimit = getClampedTimerSec("tajweed_easy_time", 20);
-        else if (currentPathName === 'advanced') timeLimit = getClampedTimerSec("tajweed_adv_time", 30);
-        else timeLimit = getClampedTimerSec("tajweed_exp_time", 40);
+        if (currentPathName === 'easy') timeLimit = parseInt(localStorage.getItem("tajweed_easy_time") || "20", 10);
+        else if (currentPathName === 'advanced') timeLimit = parseInt(localStorage.getItem("tajweed_adv_time") || "30", 10);
+        else timeLimit = parseInt(localStorage.getItem("tajweed_exp_time") || "40", 10);
     }
 
     function renderLobbyQrCode(urlString) {
@@ -2997,49 +2980,54 @@
             alert("Firebase is not configured yet! Click 'Admin ⚙️' at the top right and paste your Firebase Config JSON first.");
             return;
         }
+        if (isCreatingLiveLobby) return;
+        isCreatingLiveLobby = true;
+
         cleanupFirebaseListeners();
         buildQuestionPool();
 
         ensureFirebaseAnonAuth().then(function() {
-        // Sweep and delete own abandoned rooms older than 6 hours (21,600,000 ms)
-        var sixHoursAgo = Date.now() - (6 * 60 * 60 * 1000);
-        var currentHostUid = (firebaseAuth && firebaseAuth.currentUser) ? firebaseAuth.currentUser.uid : null;
-        firebaseDb.ref("rooms")
-            .orderByChild("createdAt")
-            .endAt(sixHoursAgo)
-            .once("value", function(oldSnap) {
-                oldSnap.forEach(function(childSnap) {
-                    var roomVal = childSnap.val() || {};
-                    if (!roomVal.hostUid || (currentHostUid && roomVal.hostUid === currentHostUid)) {
-                        childSnap.ref.remove().catch(function() {});
-                    }
-                });
-            }, function(sweepErr) {
-                console.warn("Skipped stale room sweep:", sweepErr);
-            });
+            // Sweep and delete abandoned rooms older than 6 hours (21,600,000 ms)
+            var sixHoursAgo = Date.now() - (6 * 60 * 60 * 1000);
+            firebaseDb.ref("rooms")
+                .orderByChild("createdAt")
+                .endAt(sixHoursAgo)
+                .once("value", function(oldSnap) {
+                    oldSnap.forEach(function(childSnap) {
+                        var rmPromise = childSnap.ref.remove();
+                        if (rmPromise && typeof rmPromise.catch === "function") {
+                            rmPromise.catch(function() {});
+                        }
+                    });
+                }, function() {});
 
-        function generateUniqueRoomCode(attemptsLeft, callback) {
-            var candidate = Math.floor(1000 + Math.random() * 9000).toString();
-            if (attemptsLeft <= 0) {
-                callback(candidate);
-                return;
-            }
-            firebaseDb.ref("rooms/" + candidate).once("value", function(snap) {
-                if (snap.exists()) {
-                    generateUniqueRoomCode(attemptsLeft - 1, callback);
-                } else {
+            function generateUniqueRoomCode(attemptsLeft, callback) {
+                var candidate = Math.floor(1000 + Math.random() * 9000).toString();
+                if (attemptsLeft <= 0) {
                     callback(candidate);
+                    return;
                 }
-            }, function() {
-                callback(candidate);
-            });
-        }
+                firebaseDb.ref("rooms/" + candidate).once("value", function(snap) {
+                    if (snap.exists()) {
+                        generateUniqueRoomCode(attemptsLeft - 1, callback);
+                    } else {
+                        callback(candidate);
+                    }
+                }, function() {
+                    callback(candidate);
+                });
+            }
 
-        generateUniqueRoomCode(6, function(uniqueCode) {
-            liveRoomCode = uniqueCode;
-            liveRoomRef = firebaseDb.ref("rooms/" + liveRoomCode);
-            finishCreatingLiveLobby();
-        });
+            generateUniqueRoomCode(6, function(uniqueCode) {
+                liveRoomCode = uniqueCode;
+                liveRoomRef = firebaseDb.ref("rooms/" + liveRoomCode);
+                isCreatingLiveLobby = false;
+                finishCreatingLiveLobby();
+            });
+        }).catch(function(err) {
+            isCreatingLiveLobby = false;
+            console.error("Failed to create live lobby:", err);
+            alert("Could not create live room. Please check your connection and try again.");
         });
         return;
     }
@@ -3186,6 +3174,32 @@
                     }
                 }
             });
+            liveRoomRef.child("answers").on("value", function(snap) {
+                if (liveRoundResolved) return;
+                var ans = getCurrentQuestionAnswers(snap.val());
+                var t1Badge = document.getElementById("t1-live-status");
+                var t2Badge = document.getElementById("t2-live-status");
+
+                if (ans.team1) {
+                    t1Badge.className = "locked-in-badge";
+                    t1Badge.textContent = "🔒 Locked";
+                } else {
+                    t1Badge.className = "waiting-badge";
+                    t1Badge.textContent = "⏳ Thinking";
+                }
+
+                if (ans.team2) {
+                    t2Badge.className = "locked-in-badge";
+                    t2Badge.textContent = "🔒 Locked";
+                } else {
+                    t2Badge.className = "waiting-badge";
+                    t2Badge.textContent = "⏳ Thinking";
+                }
+
+                if (ans.team1 && ans.team2) {
+                    evaluateLiveSimultaneousRound(ans.team1, ans.team2);
+                }
+            });
         } else {
             liveRoomRef.child("students").on("value", function(sSnap) {
                 var latestStudents = sSnap.val() || {};
@@ -3198,33 +3212,9 @@
                 });
                 document.getElementById("indiv-joined-count").textContent = Object.keys(indivPlayersMap).length;
             });
-        }
-
-        loadQuestion();
-    }
-
-    function attachHostAnswersListenerForRound(roundIndex) {
-        if (!liveRoomRef) return;
-        if (liveAnswersRef) {
-            try { liveAnswersRef.off(); } catch (e) {}
-            liveAnswersRef = null;
-        }
-        var isIndiv = (selectedPlayMode === "individual");
-        liveAnswersRef = liveRoomRef.child("answers/" + roundIndex);
-        liveAnswersRef.on("value", function(snap) {
-            if (liveRoundResolved || currentQuestion !== roundIndex) return;
-            var ans = snap.val() || {};
-            if (!isIndiv) {
-                var t1Badge = document.getElementById("t1-live-status");
-                var t2Badge = document.getElementById("t2-live-status");
-                t1Badge.className = ans.team1 ? "locked-in-badge" : "waiting-badge";
-                t1Badge.textContent = ans.team1 ? "🔒 Locked" : "⏳ Thinking";
-                t2Badge.className = ans.team2 ? "locked-in-badge" : "waiting-badge";
-                t2Badge.textContent = ans.team2 ? "🔒 Locked" : "⏳ Thinking";
-                if (ans.team1 && ans.team2) {
-                    evaluateLiveSimultaneousRound(ans.team1, ans.team2);
-                }
-            } else {
+            liveRoomRef.child("answers").on("value", function(snap) {
+                if (liveRoundResolved) return;
+                var ans = getCurrentQuestionAnswers(snap.val());
                 var lockedCount = Object.keys(ans).length;
                 var totalStudents = Object.keys(indivPlayersMap).length;
                 document.getElementById("indiv-joined-count").textContent = totalStudents;
@@ -3241,8 +3231,22 @@
                 if (totalStudents > 0 && lockedCount >= totalStudents) {
                     evaluateIndividualRound(ans);
                 }
+            });
+        }
+
+        loadQuestion();
+    }
+
+    function getCurrentQuestionAnswers(rawAnswers) {
+        var filtered = {};
+        if (!rawAnswers || typeof rawAnswers !== "object") return filtered;
+        Object.keys(rawAnswers).forEach(function(k) {
+            var entry = rawAnswers[k];
+            if (entry && (entry.qIndex === currentQuestion || typeof entry.qIndex === "undefined")) {
+                filtered[k] = entry;
             }
         });
+        return filtered;
     }
 
     function hostPushLiveQuestion(qData, explicitStartMs) {
@@ -3266,7 +3270,7 @@
 
         var isFinal = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
         var hostStartEpochMs = (typeof explicitStartMs === "number" && explicitStartMs > 0) ? explicitStartMs : getSyncedNow();
-        var roundUpdates = {
+        liveRoomRef.update({
             status: "question",
             qIndex: currentQuestion,
             totalQuestions: activePath.length,
@@ -3284,11 +3288,9 @@
                 options: qData.options,
                 fiftyFiftyHideIndices: fiftyFiftyHideIndices
             },
+            answers: null,
             roundResult: null
-        };
-        roundUpdates["answers/" + currentQuestion] = null;
-        liveRoomRef.update(roundUpdates);
-        attachHostAnswersListenerForRound(currentQuestion);
+        });
     }
 
     function evaluateLiveSimultaneousRound(ans1, ans2) {
@@ -3326,7 +3328,6 @@
             pts1 = 1 + (t1Faster ? 1 : 0) + (streak1 >= 3 ? 1 : 0);
             if (isFinal) pts1 *= 2;
             score1 += pts1;
-            syncScoreToSheet(team1Name, score1);
         } else {
             streak1 = 0;
         }
@@ -3337,7 +3338,6 @@
             pts2 = 1 + (t2Faster ? 1 : 0) + (streak2 >= 3 ? 1 : 0);
             if (isFinal) pts2 *= 2;
             score2 += pts2;
-            syncScoreToSheet(team2Name, score2);
         } else {
             streak2 = 0;
         }
@@ -3360,14 +3360,7 @@
             summaryHeader = "❌ Neither team answered correctly.";
         }
 
-        recordMatchQuestion(qData, (t1Correct || t2Correct), team1Name + ": +" + pts1 + " | " + team2Name + ": +" + pts2, {
-            isFinal: isFinal,
-            earnedSpeedBonus: (t1Faster || t2Faster),
-            t1Correct: Boolean(t1Correct),
-            t2Correct: Boolean(t2Correct),
-            t1Faster: Boolean(t1Faster),
-            t2Faster: Boolean(t2Faster)
-        });
+        recordMatchQuestion(qData, (t1Correct || t2Correct), team1Name + ": +" + pts1 + " | " + team2Name + ": +" + pts2, { isFinal: isFinal, earnedSpeedBonus: (t1Faster || t2Faster), t1Correct: Boolean(t1Correct), t2Correct: Boolean(t2Correct), t1Faster: Boolean(t1Faster), t2Faster: Boolean(t2Faster) });
         setFeedbackMessage(document.getElementById("feedback"), (t1Correct || t2Correct), summaryHeader, null, qData.explanation);
         updateScoresUI();
 
@@ -3425,7 +3418,7 @@
                 if (qData.husaryCode) st.audioCorrectCount = (st.audioCorrectCount || 0) + 1;
                 if (sId === fastestId) st.speedBonusCount = (st.speedBonusCount || 0) + 1;
                 if (isFinal) st.finaleCorrect = true;
-                if (isTieBreakerRound) st.tieBreakerWon = true;
+                if (isTieBreakerRound && sId === fastestId) st.tieBreakerWon = true;
                 st.streak = (st.streak || 0) + 1;
                 if (st.streak > (st.maxStreak || 0)) st.maxStreak = st.streak;
                 var pts = 1 + (sId === fastestId ? 1 : 0) + (st.streak >= 3 ? 1 : 0);
@@ -3475,19 +3468,16 @@
         podiumBox.style.display = ranked.length > 0 ? "block" : "none";
 
         if (liveRoomRef) {
-            var indivRoundUpdates = {
+            liveRoomRef.update({
                 status: "reveal",
+                students: indivPlayersMap,
                 roundResult: {
                     correctIndex: qData.correct,
                     summaryHeader: summaryHeader,
                     explanation: qData.explanation,
                     awards: roundAwards
                 }
-            };
-            Object.keys(indivPlayersMap).forEach(function(sId) {
-                indivRoundUpdates["students/" + sId] = indivPlayersMap[sId];
             });
-            liveRoomRef.update(indivRoundUpdates);
         }
 
         triggerPostRoundAutoAdvance();
@@ -3669,10 +3659,6 @@
                     });
                 }
             } else {
-                if (teamNum !== 1 && teamNum !== 2) {
-                    alert("Please select Team 1 or Team 2! / يرجى اختيار الفريق 1 أو الفريق 2");
-                    return;
-                }
                 if (roomVal.players && roomVal.players["team" + teamNum]) {
                     var takeOver = confirm("Team " + teamNum + " already has a connected captain. Take over this team slot?");
                     if (!takeOver) return;
@@ -3700,10 +3686,11 @@
         });
     }
 
-    function hydratePlayerQuestionHeader(room, startTimerFlag) {
+    function populatePlayerQuestionCard(room, startTimerFlag) {
         if (!room || !room.currentQuestion) return;
         playerCurrentQIndex = room.qIndex;
         playerLastRenderedOptionsSig = "";
+        playerTimerExpired = !startTimerFlag;
         husaryPlayCountThisRound = 0;
         syncReplayCountFromStorage();
         document.getElementById("player-topic").textContent = room.currentQuestion.topic;
@@ -3714,7 +3701,6 @@
         document.getElementById("player-progress").textContent = room.isTieBreaker
             ? "⚔️ Sudden-Death Tie-Breaker Round / جولة كسر التعادل"
             : ("Question " + (room.qIndex + 1) + " of " + room.totalQuestions);
-        document.getElementById("player-feedback").style.display = "none";
 
         var pHusaryCard = document.getElementById("player-husary-card");
         if (room.currentQuestion.husaryCode) {
@@ -3726,104 +3712,60 @@
             currentPlayerHusaryCode = null;
             pHusaryCard.classList.remove("visible");
         }
+
         if (startTimerFlag) {
+            document.getElementById("player-feedback").style.display = "none";
             startPlayerSyncedTimer(room.timeLimit || 20, room.questionStartedAt);
-        }
-    }
-
-    function renderPlayerOptionsDom(room, myExistingAnswer, forceDisabled) {
-        var isSpotQ = (room.currentQuestion.type === "spot-word");
-        var pSpotBox = document.getElementById("player-ayah-spot-box");
-        var optContainer = document.getElementById("player-options");
-        var hasAns = Boolean(myExistingAnswer);
-        if (isSpotQ && pSpotBox) {
-            optContainer.style.display = "none";
-            optContainer.innerHTML = "";
-            pSpotBox.style.display = "block";
-            pSpotBox.innerHTML = "";
-            for (var sIdx = 0; sIdx < room.currentQuestion.options.length; sIdx++) {
-                var wOpt = room.currentQuestion.options[sIdx];
-                var wBtn = document.createElement("button");
-                wBtn.type = "button";
-                wBtn.className = "ayah-word-btn";
-                wBtn.setAttribute("data-action", "player-submit-answer");
-                wBtn.setAttribute("data-index", sIdx);
-                wBtn.disabled = forceDisabled || hasAns;
-                wBtn.textContent = wOpt.ar || wOpt.en;
-                if (hasAns && myExistingAnswer.choice === sIdx) {
-                    wBtn.style.background = "#dbeafe";
-                    wBtn.style.borderColor = "#2563eb";
-                    wBtn.style.fontWeight = "bold";
-                }
-                pSpotBox.appendChild(wBtn);
-            }
         } else {
-            if (pSpotBox) {
-                pSpotBox.style.display = "none";
-                pSpotBox.innerHTML = "";
-            }
-            optContainer.style.display = "flex";
-            optContainer.innerHTML = "";
-            for (var i = 0; i < room.currentQuestion.options.length; i++) {
-                var opt = room.currentQuestion.options[i];
-                var rowDiv = document.createElement("div");
-                rowDiv.className = "opt-row";
-
-                var myTeamLLObj = (playerRole === "team" && room.lifelines && room.lifelines["team" + playerTeamNumber])
-                    ? room.lifelines["team" + playerTeamNumber]
-                    : null;
-                var isHiddenBy5050 = Boolean(
-                    myTeamLLObj &&
-                    myTeamLLObj.fiftyFifty === false &&
-                    myTeamLLObj.usedOnQ === room.qIndex &&
-                    Array.isArray(room.currentQuestion.fiftyFiftyHideIndices) &&
-                    room.currentQuestion.fiftyFiftyHideIndices.indexOf(i) !== -1
-                );
-
-                var btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "opt-btn";
-                btn.setAttribute("data-action", "player-submit-answer");
-                btn.setAttribute("data-index", i);
-                btn.disabled = forceDisabled || hasAns || isHiddenBy5050;
-                if (isHiddenBy5050) {
-                    btn.style.opacity = "0.35";
-                    btn.style.textDecoration = "line-through";
+            var pLifelineBarRev = document.getElementById("player-live-lifeline-bar");
+            if (pLifelineBarRev) pLifelineBarRev.style.display = "none";
+            var isSpotRev = (room.currentQuestion.type === "spot-word");
+            var pSpotBoxRev = document.getElementById("player-ayah-spot-box");
+            var optContainerRev = document.getElementById("player-options");
+            if (isSpotRev && pSpotBoxRev) {
+                optContainerRev.style.display = "none";
+                optContainerRev.innerHTML = "";
+                pSpotBoxRev.style.display = "block";
+                pSpotBoxRev.innerHTML = "";
+                (room.currentQuestion.options || []).forEach(function(wOpt) {
+                    var wBtn = document.createElement("button");
+                    wBtn.type = "button";
+                    wBtn.className = "ayah-word-btn";
+                    wBtn.disabled = true;
+                    wBtn.textContent = wOpt.ar || wOpt.en;
+                    pSpotBoxRev.appendChild(wBtn);
+                });
+            } else {
+                if (pSpotBoxRev) {
+                    pSpotBoxRev.style.display = "none";
+                    pSpotBoxRev.innerHTML = "";
                 }
-                if (hasAns && myExistingAnswer.choice === i) {
-                    btn.style.background = "#dbeafe";
-                    btn.style.borderColor = "#2563eb";
-                    btn.style.fontWeight = "bold";
-                }
-
-                var spanEn = document.createElement("span");
-                spanEn.className = "opt-en";
-                spanEn.textContent = opt.en + (hasAns && myExistingAnswer.choice === i ? "  🔒 (Locked In)" : "");
-
-                var spanAr = document.createElement("span");
-                spanAr.className = "opt-ar";
-                spanAr.setAttribute("dir", "rtl");
-                spanAr.textContent = opt.ar;
-
-                btn.appendChild(spanEn);
-                btn.appendChild(spanAr);
-
-                var audioBtn = document.createElement("button");
-                audioBtn.type = "button";
-                audioBtn.className = "opt-audio-btn";
-                audioBtn.setAttribute("data-action", "player-speak-option");
-                audioBtn.setAttribute("data-index", i);
-                audioBtn.textContent = "🔊";
-
-                rowDiv.appendChild(btn);
-                rowDiv.appendChild(audioBtn);
-                optContainer.appendChild(rowDiv);
+                optContainerRev.style.display = "flex";
+                optContainerRev.innerHTML = "";
+                (room.currentQuestion.options || []).forEach(function(opt) {
+                    var rowDiv = document.createElement("div");
+                    rowDiv.className = "opt-row";
+                    var btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "opt-btn";
+                    btn.disabled = true;
+                    var spanEn = document.createElement("span");
+                    spanEn.className = "opt-en";
+                    spanEn.textContent = opt.en;
+                    var spanAr = document.createElement("span");
+                    spanAr.className = "opt-ar";
+                    spanAr.setAttribute("dir", "rtl");
+                    spanAr.textContent = opt.ar;
+                    btn.appendChild(spanEn);
+                    btn.appendChild(spanAr);
+                    rowDiv.appendChild(btn);
+                    optContainerRev.appendChild(rowDiv);
+                });
             }
         }
     }
 
     function renderPlayerRoomState(room) {
-        playerRoomStatus = room.status || "lobby";
         roomLimitAudioReplays = Boolean(room.limitAudioReplays);
         var banner = document.getElementById("player-header-banner");
         var displayIdentity = "";
@@ -3873,15 +3815,17 @@
             playerLatestQuestion = room.currentQuestion;
 
             var myAnswerKey = (playerRole === "individual") ? playerStudentId : ("team" + playerTeamNumber);
-            var roundAnswersMap = (room.answers && room.answers[room.qIndex]) ? room.answers[room.qIndex] : null;
-            var myExistingAnswer = roundAnswersMap && roundAnswersMap[myAnswerKey];
+            var rawMyAnswer = room.answers && room.answers[myAnswerKey];
+            var myExistingAnswer = (rawMyAnswer && (rawMyAnswer.qIndex === room.qIndex || typeof rawMyAnswer.qIndex === "undefined")) ? rawMyAnswer : null;
             playerHasAnsweredCurrent = Boolean(myExistingAnswer);
 
             if (playerCurrentQIndex !== room.qIndex) {
-                hydratePlayerQuestionHeader(room, true);
+                populatePlayerQuestionCard(room, true);
             }
 
             var isSpotQ = (room.currentQuestion.type === "spot-word");
+            var pSpotBox = document.getElementById("player-ayah-spot-box");
+            var optContainer = document.getElementById("player-options");
             var pLifelineBar = document.getElementById("player-live-lifeline-bar");
             var p5050Btn = document.getElementById("btn-player-5050");
 
@@ -3890,7 +3834,7 @@
                     pLifelineBar.style.display = "block";
                     var myTeamLL = (room.lifelines && room.lifelines["team" + playerTeamNumber]) ? room.lifelines["team" + playerTeamNumber] : { fiftyFifty: true };
                     var has5050 = (myTeamLL.fiftyFifty !== false);
-                    p5050Btn.disabled = !has5050 || playerHasAnsweredCurrent;
+                    p5050Btn.disabled = !has5050 || playerHasAnsweredCurrent || playerTimerExpired;
                     p5050Btn.textContent = has5050 ? "🎯 Team 50/50 Lifeline (1 Left)" : "🎯 50/50 Used";
                     p5050Btn.style.opacity = has5050 ? "1" : "0.5";
                 } else {
@@ -3909,7 +3853,92 @@
 
             if (currentOptionsSig !== playerLastRenderedOptionsSig) {
                 playerLastRenderedOptionsSig = currentOptionsSig;
-                renderPlayerOptionsDom(room, myExistingAnswer, false);
+
+            if (isSpotQ && pSpotBox) {
+                optContainer.style.display = "none";
+                optContainer.innerHTML = "";
+                pSpotBox.style.display = "block";
+                pSpotBox.innerHTML = "";
+                for (var sIdx = 0; sIdx < room.currentQuestion.options.length; sIdx++) {
+                    var wOpt = room.currentQuestion.options[sIdx];
+                    var wBtn = document.createElement("button");
+                    wBtn.type = "button";
+                    wBtn.className = "ayah-word-btn";
+                    wBtn.setAttribute("data-action", "player-submit-answer");
+                    wBtn.setAttribute("data-index", sIdx);
+                    wBtn.disabled = playerHasAnsweredCurrent || playerTimerExpired;
+                    wBtn.textContent = wOpt.ar || wOpt.en;
+                    if (playerHasAnsweredCurrent && myExistingAnswer.choice === sIdx) {
+                        wBtn.style.background = "#dbeafe";
+                        wBtn.style.borderColor = "#2563eb";
+                        wBtn.style.fontWeight = "bold";
+                    }
+                    pSpotBox.appendChild(wBtn);
+                }
+            } else {
+                if (pSpotBox) {
+                    pSpotBox.style.display = "none";
+                    pSpotBox.innerHTML = "";
+                }
+                optContainer.style.display = "flex";
+                optContainer.innerHTML = "";
+                for (var i = 0; i < room.currentQuestion.options.length; i++) {
+                var opt = room.currentQuestion.options[i];
+                var rowDiv = document.createElement("div");
+                rowDiv.className = "opt-row";
+
+                var myTeamLLObj = (playerRole === "team" && room.lifelines && room.lifelines["team" + playerTeamNumber])
+                    ? room.lifelines["team" + playerTeamNumber]
+                    : null;
+                var isHiddenBy5050 = Boolean(
+                    myTeamLLObj &&
+                    myTeamLLObj.fiftyFifty === false &&
+                    myTeamLLObj.usedOnQ === room.qIndex &&
+                    Array.isArray(room.currentQuestion.fiftyFiftyHideIndices) &&
+                    room.currentQuestion.fiftyFiftyHideIndices.indexOf(i) !== -1
+                );
+
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "opt-btn";
+                btn.setAttribute("data-action", "player-submit-answer");
+                btn.setAttribute("data-index", i);
+                btn.disabled = playerHasAnsweredCurrent || playerTimerExpired || isHiddenBy5050;
+                if (isHiddenBy5050) {
+                    btn.style.opacity = "0.35";
+                    btn.style.textDecoration = "line-through";
+                }
+
+                if (playerHasAnsweredCurrent && myExistingAnswer.choice === i) {
+                    btn.style.background = "#dbeafe";
+                    btn.style.borderColor = "#2563eb";
+                    btn.style.fontWeight = "bold";
+                }
+
+                var spanEn = document.createElement("span");
+                spanEn.className = "opt-en";
+                spanEn.textContent = opt.en + (playerHasAnsweredCurrent && myExistingAnswer.choice === i ? "  🔒 (Locked In)" : "");
+
+                var spanAr = document.createElement("span");
+                spanAr.className = "opt-ar";
+                spanAr.setAttribute("dir", "rtl");
+                spanAr.textContent = opt.ar;
+
+                btn.appendChild(spanEn);
+                btn.appendChild(spanAr);
+
+                var audioBtn = document.createElement("button");
+                audioBtn.type = "button";
+                audioBtn.className = "opt-audio-btn";
+                audioBtn.setAttribute("data-action", "player-speak-option");
+                audioBtn.setAttribute("data-index", i);
+                audioBtn.textContent = "🔊";
+
+                rowDiv.appendChild(btn);
+                rowDiv.appendChild(audioBtn);
+                optContainer.appendChild(rowDiv);
+                }
+            }
             }
 
             if (playerHasAnsweredCurrent) {
@@ -3920,21 +3949,13 @@
             }
         } else if (room.status === "reveal" && room.roundResult) {
             clearInterval(playerTimerInterval);
+            playerTimerExpired = true;
             waitBox.style.display = "none";
             qArea.style.display = "block";
-
-            var p5050RevealBtn = document.getElementById("btn-player-5050");
-            if (p5050RevealBtn) p5050RevealBtn.disabled = true;
-
             if (room.currentQuestion) {
                 playerLatestQuestion = room.currentQuestion;
-                var revAnswerKey = (playerRole === "individual") ? playerStudentId : ("team" + playerTeamNumber);
-                var revRoundAns = (room.answers && room.answers[room.qIndex]) ? room.answers[room.qIndex] : null;
-                var myRevAnswer = revRoundAns && revRoundAns[revAnswerKey];
                 if (playerCurrentQIndex !== room.qIndex) {
-                    hydratePlayerQuestionHeader(room, false);
-                    renderPlayerOptionsDom(room, myRevAnswer, true);
-                    document.getElementById("player-timer-badge").textContent = "⏱️ 0s";
+                    populatePlayerQuestionCard(room, false);
                 }
             }
 
@@ -4323,6 +4344,7 @@
 
     function startPlayerSyncedTimer(limitSec, startedAtMs) {
         clearInterval(playerTimerInterval);
+        playerTimerExpired = false;
         var badge = document.getElementById("player-timer-badge");
         var startEpoch = (typeof startedAtMs === "number" && startedAtMs > 0) ? startedAtMs : getSyncedNow();
         var endEpoch = startEpoch + (limitSec * 1000);
@@ -4332,20 +4354,46 @@
             badge.textContent = "⏱️ " + rem + "s";
             if (rem <= 5) badge.classList.add("timer-danger");
             else badge.classList.remove("timer-danger");
-            if (remainingMs <= 0) clearInterval(playerTimerInterval);
+            if (remainingMs <= 0) {
+                clearInterval(playerTimerInterval);
+                playerTimerExpired = true;
+                document.querySelectorAll("#player-options .opt-btn, #player-ayah-spot-box .ayah-word-btn").forEach(function(b) {
+                    b.disabled = true;
+                });
+                var p5050 = document.getElementById("btn-player-5050");
+                if (p5050) p5050.disabled = true;
+            }
         }
         tick();
         playerTimerInterval = setInterval(tick, 250);
     }
 
     function submitPlayerAnswer(choiceIndex) {
-        if (!playerRoomRef || playerHasAnsweredCurrent || playerCurrentQIndex < 0 || playerRoomStatus !== "question") return;
+        if (!playerRoomRef || playerHasAnsweredCurrent || playerTimerExpired) return;
         playerHasAnsweredCurrent = true;
         playSound('tick');
         var answerKey = (playerRole === "individual") ? playerStudentId : ("team" + playerTeamNumber);
-        playerRoomRef.child("answers/" + playerCurrentQIndex + "/" + answerKey).set({
+        var submittedQIndex = playerCurrentQIndex;
+        playerRoomRef.child("answers/" + answerKey).set({
             choice: choiceIndex,
+            qIndex: submittedQIndex,
             timestamp: firebase.database.ServerValue.TIMESTAMP
+        }).catch(function(err) {
+            console.error("Answer submission failed:", err);
+            if (playerCurrentQIndex === submittedQIndex) {
+                playerHasAnsweredCurrent = false;
+                if (!playerTimerExpired) {
+                    document.querySelectorAll("#player-options .opt-btn, #player-ayah-spot-box .ayah-word-btn").forEach(function(b) {
+                        if (b.style.opacity !== "0.35") b.disabled = false;
+                    });
+                }
+                var fb = document.getElementById("player-feedback");
+                if (fb) {
+                    fb.className = "feedback incorrect";
+                    fb.textContent = "⚠️ Network hiccup — please tap your answer again!";
+                    fb.style.display = "block";
+                }
+            }
         });
     }
 
@@ -4355,9 +4403,8 @@
         var roomParam = params.get("room");
         var teamParam = params.get("team");
         var modeParam = params.get("mode");
-        if (teamParam !== "1" && teamParam !== "2") teamParam = null;
         if (roomParam) {
-            openPlayerJoinView(roomParam, teamParam, modeParam || null);
+            openPlayerJoinView(roomParam, teamParam || null, modeParam || null);
             if (roomParam.length === 4 && teamParam && modeParam !== "individual" && isFirebaseReady) {
                 connectPlayerToRoom();
             }
@@ -4372,7 +4419,7 @@
         var listContainer = document.getElementById("custom-questions-list");
         var stored = (cloudCustomQuestions[track] && cloudCustomQuestions[track].length > 0)
             ? cloudCustomQuestions[track]
-            : JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+            : safeGetLocalArray("tajweed_duallang_" + track);
         listContainer.innerHTML = "";
 
         if (stored.length === 0) {
@@ -4422,15 +4469,6 @@
     }
 
     document.getElementById("manage-track-select").addEventListener("change", renderCustomQuestionsList);
-
-    document.getElementById("admin-email-input").addEventListener("keypress", function(e) {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            var passEl = document.getElementById("admin-pass-input");
-            if (passEl && !passEl.value) passEl.focus();
-            else verifyPassword();
-        }
-    });
 
     document.getElementById("admin-pass-input").addEventListener("keypress", function(e) {
         if (e.key === "Enter") { e.preventDefault(); verifyPassword(); }
@@ -4523,12 +4561,11 @@
                 localStorage.setItem("tajweed_duallang_" + lvl, JSON.stringify(validBatch));
                 if (isFirebaseReady && firebaseDb) {
                     var lvlRef = firebaseDb.ref("customQuestions/" + lvl);
-                    var replaceObj = {};
-                    validBatch.forEach(function(qItem) {
-                        var newKey = lvlRef.push().key;
-                        replaceObj[newKey] = qItem;
-                    });
-                    cloudWritePromises.push(lvlRef.set(replaceObj));
+                    cloudWritePromises.push(
+                        lvlRef.remove().then(function() {
+                            return Promise.all(validBatch.map(function(qItem) { return lvlRef.push(qItem); }));
+                        })
+                    );
                 }
             } else {
                 var existing = (cloudCustomQuestions[lvl] && cloudCustomQuestions[lvl].length > 0)
@@ -4537,18 +4574,15 @@
                         delete copy._fbKey;
                         return copy;
                     })
-                    : JSON.parse(localStorage.getItem("tajweed_duallang_" + lvl) || "[]");
+                    : safeGetLocalArray("tajweed_duallang_" + lvl);
 
                 var merged = existing.concat(validBatch);
                 localStorage.setItem("tajweed_duallang_" + lvl, JSON.stringify(merged));
                 if (isFirebaseReady && firebaseDb) {
                     var pushRef = firebaseDb.ref("customQuestions/" + lvl);
-                    var batchObj = {};
                     validBatch.forEach(function(qItem) {
-                        var newKey = pushRef.push().key;
-                        batchObj[newKey] = qItem;
+                        cloudWritePromises.push(pushRef.push(qItem));
                     });
-                    cloudWritePromises.push(pushRef.update(batchObj));
                 }
             }
         });
@@ -4561,13 +4595,12 @@
         renderCustomQuestionsList();
         renderTopicSelectorForLevel();
         updateLevelMenuBadges();
-
         if (cloudWritePromises.length > 0) {
             Promise.all(cloudWritePromises).then(function() {
                 showAdminAlert("✅ Imported " + totalAdded + " questions (" + (mode === "merge" ? "Merged" : "Replaced") + ") & synced to Cloud!");
             }).catch(function(err) {
-                console.error("Bulk JSON Firebase sync error:", err);
-                alert("⚠️ Saved locally, but Firebase Cloud sync failed: " + (err && err.message ? err.message : "Permission denied"));
+                console.error("Bulk cloud sync failed:", err);
+                alert("Imported " + totalAdded + " questions locally, but Firebase cloud sync failed: " + (err && err.message ? err.message : "Permission denied"));
             });
         } else {
             showAdminAlert("✅ Imported " + totalAdded + " questions (" + (mode === "merge" ? "Merged" : "Replaced") + ") locally!");
@@ -4742,7 +4775,7 @@
             isMuted = !isMuted;
             target.textContent = isMuted ? "🔇 SFX Off" : "🔊 SFX On";
         } else if (action === "player-use-5050") {
-            if (playerRole !== "team" || !playerRoomRef || !playerLatestQuestion || playerHasAnsweredCurrent || playerRoomStatus !== "question") return;
+            if (playerRole !== "team" || !playerRoomRef || !playerLatestQuestion || playerHasAnsweredCurrent || playerTimerExpired) return;
             var pHide = playerLatestQuestion.fiftyFiftyHideIndices;
             if (!Array.isArray(pHide) || pHide.length < 2) {
                 alert("50/50 lifeline is only available on 4-option questions! / هذا الخيار متاح للأسئلة ذات ٤ اختيارات فقط");
@@ -4761,7 +4794,7 @@
             target.textContent = "🎯 50/50 Used";
             playSound('tick');
         } else if (action === "use-5050") {
-            if (selectedPlayMode !== "local" || !lifelines[activeTeam].fiftyFifty) return;
+            if (selectedPlayMode !== "local" || !localRoundActive || !lifelines[activeTeam].fiftyFifty) return;
             var qData50 = activePath[currentQuestion];
             var optButtons = document.querySelectorAll("#options .opt-btn");
             var wrongIndices = [];
@@ -4781,9 +4814,9 @@
                 playSound('tick');
             }
         } else if (action === "use-extra-time") {
-            if (selectedPlayMode !== "local" || !lifelines[activeTeam].extraTime) return;
-            extraTimeUsedThisQuestion = true;
+            if (selectedPlayMode !== "local" || !localRoundActive || !lifelines[activeTeam].extraTime) return;
             timerEndAtMs += 15000;
+            timeLimit += 15;
             timeLeft = Math.max(0, Math.ceil((timerEndAtMs - getSyncedNow()) / 1000));
             document.getElementById("timer-display").textContent = "⏱️ " + timeLeft + "s";
             document.getElementById("timer-display").classList.remove("timer-danger");
@@ -4869,6 +4902,7 @@
             checkAnswer(answerOptIdx);
         } else if (action === "trigger-transfer") {
             isTransferPhase = true;
+            localRoundActive = true;
             husaryPlayCountThisRound = 0;
             refreshHusaryReplayButtons();
             activeTeam = (activeTeam === 1) ? 2 : 1;
@@ -4892,6 +4926,8 @@
             }
             startTimer();
         } else if (action === "reveal-answer") {
+            localRoundActive = false;
+            updateLifelineButtonsUI();
             var qDataRev = activePath[currentQuestion];
             var buttonsRev = (qDataRev && qDataRev.type === "spot-word")
                 ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
@@ -4942,17 +4978,9 @@
             if (publicUrl && publicUrl.indexOf("http") === 0) {
                 localStorage.setItem("tajweed_public_game_url", publicUrl.split("?")[0]);
             }
-            function clampSettingTimer(elId, fallback) {
-                var el = document.getElementById(elId);
-                var n = parseInt(el.value, 10);
-                if (isNaN(n)) n = fallback;
-                n = Math.min(180, Math.max(5, n));
-                el.value = n;
-                return n;
-            }
-            localStorage.setItem("tajweed_easy_time", String(clampSettingTimer("set-easy-time", 20)));
-            localStorage.setItem("tajweed_adv_time", String(clampSettingTimer("set-adv-time", 30)));
-            localStorage.setItem("tajweed_exp_time", String(clampSettingTimer("set-exp-time", 40)));
+            localStorage.setItem("tajweed_easy_time", document.getElementById("set-easy-time").value);
+            localStorage.setItem("tajweed_adv_time", document.getElementById("set-adv-time").value);
+            localStorage.setItem("tajweed_exp_time", document.getElementById("set-exp-time").value);
             localStorage.setItem("tajweed_q_count", document.getElementById("set-q-count").value);
             showAdminAlert("Settings saved! / تم حفظ الإعدادات بنجاح!");
         } else if (action === "select-all-topics") {
@@ -4976,9 +5004,14 @@
             var idx = parseInt(target.getAttribute("data-qindex"), 10);
             var fbKey = target.getAttribute("data-fbkey");
             if (isFirebaseReady && firebaseDb && fbKey) {
-                firebaseDb.ref("customQuestions/" + tr + "/" + fbKey).remove();
+                firebaseDb.ref("customQuestions/" + tr + "/" + fbKey).remove().then(function() {
+                    showAdminAlert("Question deleted & synced! / تم حذف السؤال!");
+                }).catch(function(err) {
+                    console.error("Failed to delete cloud question:", err);
+                    alert("Could not delete question from Firebase: " + (err && err.message ? err.message : "Permission denied"));
+                });
             } else {
-                var arr = JSON.parse(localStorage.getItem("tajweed_duallang_" + tr) || "[]");
+                var arr = safeGetLocalArray("tajweed_duallang_" + tr);
                 if (idx >= 0 && idx < arr.length) {
                     arr.splice(idx, 1);
                     localStorage.setItem("tajweed_duallang_" + tr, JSON.stringify(arr));
@@ -4986,8 +5019,8 @@
                 renderCustomQuestionsList();
                 renderTopicSelectorForLevel();
                 updateLevelMenuBadges();
+                showAdminAlert("Question deleted locally! / تم حذف السؤال!");
             }
-            showAdminAlert("Question deleted & synced! / تم حذف السؤال!");
         } else if (action === "sync-google-sheet-questions") {
             loadQuestionsFromGoogleSheet(true);
         } else if (action === "export-questions") {
@@ -5152,16 +5185,14 @@
         var btnTime = document.getElementById("btn-lifeline-time");
         var qData = activePath[currentQuestion];
         var isSpotOrShort = qData && (qData.type === "spot-word" || (qData.options && qData.options.length < 4));
-        btn50.disabled = !lifelines[activeTeam].fiftyFifty || isSpotOrShort;
-        btnTime.disabled = !lifelines[activeTeam].extraTime;
+        btn50.disabled = !localRoundActive || !lifelines[activeTeam].fiftyFifty || isSpotOrShort;
+        btnTime.disabled = !localRoundActive || !lifelines[activeTeam].extraTime;
     }
 
     function startGame() {
         buildQuestionPool();
         currentQuestion = 0; score1 = 0; score2 = 0; streak1 = 0; streak2 = 0; maxStreak1 = 0; maxStreak2 = 0;
         activeTeam = 1;
-        localTieBreakerSecondTurnPending = false;
-        extraTimeUsedThisQuestion = false;
         matchHistory = [];
         lifelines = {
             1: { fiftyFifty: true, extraTime: true },
@@ -5203,14 +5234,9 @@
 
     function startTimer(customStartMs) {
         clearInterval(timerInterval);
-        function clampSec(key, fallback) {
-            var v = parseInt(localStorage.getItem(key) || String(fallback), 10);
-            if (isNaN(v)) v = fallback;
-            return Math.min(180, Math.max(5, v));
-        }
-        if (currentPathName === 'easy') timeLimit = clampSec("tajweed_easy_time", 20);
-        else if (currentPathName === 'advanced') timeLimit = clampSec("tajweed_adv_time", 30);
-        else timeLimit = clampSec("tajweed_exp_time", 40);
+        if (currentPathName === 'easy') timeLimit = parseInt(localStorage.getItem("tajweed_easy_time") || "20", 10);
+        else if (currentPathName === 'advanced') timeLimit = parseInt(localStorage.getItem("tajweed_adv_time") || "30", 10);
+        else timeLimit = parseInt(localStorage.getItem("tajweed_exp_time") || "40", 10);
 
         var startEpoch = (typeof customStartMs === "number" && customStartMs > 0) ? customStartMs : getSyncedNow();
         timerEndAtMs = startEpoch + (timeLimit * 1000);
@@ -5229,8 +5255,7 @@
             timeLeft = nextTimeLeft;
             display.textContent = "⏱️ " + timeLeft + "s";
 
-            var effectiveMaxMs = (timeLimit + (extraTimeUsedThisQuestion ? 15 : 0)) * 1000;
-            var percentage = Math.min(100, Math.max(0, (remainingMs / effectiveMaxMs) * 100));
+            var percentage = Math.min(100, Math.max(0, (remainingMs / (timeLimit * 1000)) * 100));
             bar.style.width = percentage + "%";
 
             if (timeLeft <= 5 && timeLeft > 0) {
@@ -5246,14 +5271,14 @@
                 clearInterval(timerInterval);
                 if (selectedPlayMode === "live") {
                     if (!liveRoomRef) return;
-                    liveRoomRef.child("answers/" + currentQuestion).once("value", function(snap) {
-                        var ans = snap.val() || {};
+                    liveRoomRef.child("answers").once("value", function(snap) {
+                        var ans = getCurrentQuestionAnswers(snap.val());
                         evaluateLiveSimultaneousRound(ans.team1 || null, ans.team2 || null);
                     });
                 } else if (selectedPlayMode === "individual") {
                     if (!liveRoomRef) return;
-                    liveRoomRef.child("answers/" + currentQuestion).once("value", function(snap) {
-                        evaluateIndividualRound(snap.val() || {});
+                    liveRoomRef.child("answers").once("value", function(snap) {
+                        evaluateIndividualRound(getCurrentQuestionAnswers(snap.val()));
                     });
                 } else {
                     handleTimeout();
@@ -5266,6 +5291,8 @@
     }
 
     function handleTimeout() {
+        localRoundActive = false;
+        updateLifelineButtonsUI();
         var qData = activePath[currentQuestion];
         var buttons = (qData.type === "spot-word")
             ? document.querySelectorAll("#host-ayah-spot-box .ayah-word-btn")
@@ -5279,15 +5306,15 @@
 
         for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
 
-        if (!isTransferPhase && !isTieBreakerRound) {
+        if (!isTransferPhase) {
             var otherTeamName = (activeTeam === 1) ? team2Name : team1Name;
             setFeedbackMessage(feedback, false, "⏰ Time expired for " + activeTeamName + "! / انتهى الوقت!", "Transfer to " + otherTeamName + " or reveal the answer:", null);
             document.getElementById("transfer-btn").style.display = "inline-block";
             document.getElementById("reveal-btn").style.display = "inline-block";
         } else {
             highlightCorrectAnswer(qData, buttons);
-            recordMatchQuestion(qData, false, isTieBreakerRound ? (activeTeamName + " timed out") : "Timed out");
-            setFeedbackMessage(feedback, false, isTieBreakerRound ? ("⏰ Time expired for " + activeTeamName + "! / انتهى الوقت!") : "⏰ Time expired for both teams! / انتهى الوقت!", null, qData.explanation);
+            recordMatchQuestion(qData, false, "Timed out");
+            setFeedbackMessage(feedback, false, "⏰ Time expired for both teams! / انتهى الوقت!", null, qData.explanation);
             showNextButton();
         }
     }
@@ -5298,7 +5325,6 @@
         stopHusaryAudio();
         if (window.speechSynthesis) window.speechSynthesis.cancel();
         isTransferPhase = false;
-        extraTimeUsedThisQuestion = false;
         
         var qData = activePath[currentQuestion];
         var isFinalQuestion = (!isTieBreakerRound && currentQuestion === activePath.length - 1);
@@ -5319,9 +5345,8 @@
             document.getElementById("turn-banner").style.color = isTieBreakerRound ? "#991b1b" : "#5b21b6";
             hostPushLiveQuestion(qData, roundStartEpochMs);
         } else {
-            if (!isTieBreakerRound) {
-                activeTeam = (currentQuestion % 2 === 0) ? 1 : 2;
-            }
+            localRoundActive = true;
+            activeTeam = (currentQuestion % 2 === 0) ? 1 : 2;
             var activeTeamName = (activeTeam === 1) ? team1Name : team2Name;
             document.getElementById("turn-banner").textContent = isTieBreakerRound
                 ? ("⚔️ SUDDEN-DEATH TIE-BREAKER — Turn: " + activeTeamName + " / جولة كسر التعادل")
@@ -5427,6 +5452,8 @@
 
     function checkAnswer(selectedIndex) {
         clearInterval(timerInterval);
+        localRoundActive = false;
+        updateLifelineButtonsUI();
         var qData = activePath[currentQuestion];
         var isSpot = (qData.type === "spot-word");
         var buttons = isSpot
@@ -5440,7 +5467,7 @@
         
         if (selectedIndex === qData.correct) {
             playSound('correct');
-            var speedBonus = (!extraTimeUsedThisQuestion && timeLeft >= timeLimit / 2) ? 1 : 0;
+            var speedBonus = (timeLeft >= timeLimit / 2) ? 1 : 0;
             var currentStreak = 0;
             if (activeTeam === 1) {
                 streak1++;
@@ -5458,10 +5485,8 @@
             
             if (activeTeam === 1) {
                 score1 += totalPoints;
-                syncScoreToSheet(team1Name, score1);
             } else {
                 score2 += totalPoints;
-                syncScoreToSheet(team2Name, score2);
             }
             updateScoresUI();
             
@@ -5496,15 +5521,15 @@
             }
             buttons[selectedIndex].setAttribute("data-wrong", "true");
             
-            if (!isTransferPhase && !isTieBreakerRound) {
+            if (!isTransferPhase) {
                 var otherTeamName = (activeTeam === 1) ? team2Name : team1Name;
                 setFeedbackMessage(feedback, false, "❌ Incorrect (" + activeTeamName + ")! / إجابة خاطئة!", "Transfer to " + otherTeamName + " or reveal the answer:", null);
                 document.getElementById("transfer-btn").style.display = "inline-block";
                 document.getElementById("reveal-btn").style.display = "inline-block";
             } else {
                 highlightCorrectAnswer(qData, buttons);
-                recordMatchQuestion(qData, false, isTieBreakerRound ? (activeTeamName + " missed") : "Missed by both teams");
-                setFeedbackMessage(feedback, false, isTieBreakerRound ? ("❌ Incorrect (" + activeTeamName + ")! / إجابة خاطئة!") : "❌ Incorrect by both teams! / خطأ!", null, qData.explanation);
+                recordMatchQuestion(qData, false, "Missed by both teams");
+                setFeedbackMessage(feedback, false, "❌ Incorrect by both teams! / خطأ!", null, qData.explanation);
                 showNextButton();
             }
         }
@@ -5512,6 +5537,7 @@
 
     function recordMatchQuestion(qData, wasCorrect, outcomeLabel, extraMeta) {
         var meta = extraMeta || {};
+        var correctOpt = (qData && Array.isArray(qData.options) && qData.options[qData.correct]) ? qData.options[qData.correct] : { en: "", ar: "" };
         var entry = {
             isTieBreaker: isTieBreakerRound,
             isFinal: Boolean(meta.isFinal),
@@ -5520,8 +5546,8 @@
             topic: qData.topic,
             qEn: qData.qEn,
             qAr: qData.qAr,
-            correctEn: qData.options[qData.correct].en,
-            correctAr: qData.options[qData.correct].ar,
+            correctEn: correctOpt.en,
+            correctAr: correctOpt.ar,
             explanation: qData.explanation,
             wasCorrect: wasCorrect,
             outcomeLabel: outcomeLabel
@@ -5603,15 +5629,6 @@
         shuffleArray(reserveTieBreakerPool);
         var tieQ = reserveTieBreakerPool.shift();
         isTieBreakerRound = true;
-        if (selectedPlayMode === "local") {
-            if (!localTieBreakerSecondTurnPending) {
-                activeTeam = 1;
-                localTieBreakerSecondTurnPending = true;
-            } else {
-                activeTeam = 2;
-                localTieBreakerSecondTurnPending = false;
-            }
-        }
         activePath.push(tieQ);
         loadQuestion();
     }
@@ -5620,8 +5637,6 @@
         var nextBtn = document.getElementById("next-btn");
         if (currentQuestion < activePath.length - 1) {
             nextBtn.textContent = "Next Question / السؤال التالي →";
-        } else if (selectedPlayMode === "local" && localTieBreakerSecondTurnPending) {
-            nextBtn.textContent = "⚔️ Tie-Breaker (" + team2Name + "'s Turn) / دور " + team2Name + " →";
         } else if (checkMatchIsTied()) {
             nextBtn.textContent = "⚔️ Sudden-Death Tie-Breaker / جولة كسر التعادل →";
         } else {
@@ -5635,7 +5650,7 @@
         currentQuestion++;
         if (currentQuestion < activePath.length) {
             loadQuestion();
-        } else if ((selectedPlayMode === "local" && localTieBreakerSecondTurnPending) || checkMatchIsTied()) {
+        } else if (checkMatchIsTied()) {
             launchSuddenDeathTieBreaker();
         } else {
             showSummary();
@@ -5777,7 +5792,7 @@
             ctx.direction = "ltr";
             ctx.font = "bold 54px Georgia, serif";
         }
-        ctx.fillText(cleanName, 600, 352, 1040);
+        ctx.fillText(cleanName, 600, 352);
 
         // Reset direction to LTR for remaining English lines
         ctx.direction = "ltr";
@@ -5791,29 +5806,29 @@
 
         ctx.fillStyle = "#1e293b";
         ctx.font = "25px sans-serif";
-        ctx.fillText(subtitleText || "", 600, 435, 1040);
+        ctx.fillText(subtitleText || "", 600, 435);
 
         ctx.fillStyle = "#15803d";
         ctx.font = "bold 32px sans-serif";
-        ctx.fillText(scoreText || "", 600, 495, 1040);
+        ctx.fillText(scoreText || "", 600, 495);
 
         if (Array.isArray(badgesArr) && badgesArr.length > 0) {
             ctx.fillStyle = "#92400e";
             ctx.font = "bold 20px sans-serif";
             var line1 = badgesArr.slice(0, 4).map(function(b) { return b.icon + " " + b.titleEn; }).join("   •   ");
-            ctx.fillText("Badges: " + line1, 600, 565, 1040);
+            ctx.fillText("Badges: " + line1, 600, 565);
             if (badgesArr.length > 4) {
                 var line2Items = badgesArr.slice(4, 8).map(function(b) { return b.icon + " " + b.titleEn; });
                 if (badgesArr.length > 8) {
                     line2Items.push("+" + (badgesArr.length - 8) + " more");
                 }
-                ctx.fillText(line2Items.join("   •   "), 600, 595, 1040);
+                ctx.fillText(line2Items.join("   •   "), 600, 595);
             }
         }
 
         ctx.fillStyle = "#64748b";
         ctx.font = "20px sans-serif";
-        ctx.fillText("Issued on " + new Date().toLocaleDateString() + "  •  Tajweed Halaqah Edition", 600, 725, 1040);
+        ctx.fillText("Issued on " + new Date().toLocaleDateString() + "  •  Tajweed Halaqah Edition", 600, 725);
 
         // Preserve Arabic characters in filename instead of stripping them to underscores
         var safeFile = cleanName.replace(/[^\w\u0600-\u06FF]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase() || "certificate";
@@ -5849,9 +5864,7 @@
             else recipient = team1Name + " & " + team2Name;
             scoreLine = team1Name + ": " + score1 + " pts  |  " + team2Name + ": " + score2 + " pts";
         }
-        var earnedBadges = (Array.isArray(lastMatchEarnedBadges) && lastMatchEarnedBadges.length > 0)
-            ? lastMatchEarnedBadges
-            : [];
+        var earnedBadges = Array.isArray(lastMatchEarnedBadges) ? lastMatchEarnedBadges : [];
         downloadCertificatePng(recipient, sub, scoreLine, earnedBadges);
     }
 
@@ -5950,35 +5963,34 @@
                 unlocked[id] = Date.now();
             }
         }
-        function isItemCorrectForTeam(item) {
+        function didTeamGetCorrect(item) {
             if (!item) return false;
             if (teamNumber === 1 && typeof item.t1Correct === "boolean") return item.t1Correct;
             if (teamNumber === 2 && typeof item.t2Correct === "boolean") return item.t2Correct;
             return Boolean(item.wasCorrect);
         }
-        function isItemFastForTeam(item) {
+        function didTeamGetSpeed(item) {
             if (!item) return false;
             if (teamNumber === 1 && typeof item.t1Faster === "boolean") return item.t1Faster;
             if (teamNumber === 2 && typeof item.t2Faster === "boolean") return item.t2Faster;
-            return Boolean(item.earnedSpeedBonus);
+            return Boolean(item.earnedSpeedBonus && item.wasCorrect);
         }
-
         addBadge("first_step");
         if ((teamMaxStreak || 0) >= 3) addBadge("streak_3");
         if ((teamMaxStreak || 0) >= 5) addBadge("streak_5");
         if ((teamScore || 0) >= 15) addBadge("high_scorer");
 
         if (Array.isArray(historyArr) && historyArr.length > 0) {
-            var correctCount = historyArr.filter(isItemCorrectForTeam).length;
+            var correctCount = historyArr.filter(didTeamGetCorrect).length;
             var pct = (correctCount / historyArr.length) * 100;
             if (pct >= 90) addBadge("sharpshooter");
             if (pct === 100 && historyArr.length >= 6) addBadge("flawless_100");
-            var audioCorrect = historyArr.filter(function(item) { return item && item.hadAudio && isItemCorrectForTeam(item); }).length;
+            var audioCorrect = historyArr.filter(function(item) { return item && item.hadAudio && didTeamGetCorrect(item); }).length;
             if (audioCorrect >= 2) addBadge("husary_ear");
-            var speedCount = historyArr.filter(function(item) { return isItemFastForTeam(item) && isItemCorrectForTeam(item); }).length;
+            var speedCount = historyArr.filter(didTeamGetSpeed).length;
             if (speedCount >= 4) addBadge("speed_demon");
-            if (historyArr.some(function(item) { return item && item.isFinal && isItemCorrectForTeam(item); })) addBadge("finale_hero");
-            if (historyArr.some(function(item) { return item && item.isTieBreaker && isItemCorrectForTeam(item); })) addBadge("tiebreaker_king");
+            if (historyArr.some(function(item) { return item && item.isFinal && didTeamGetCorrect(item); })) addBadge("finale_hero");
+            if (historyArr.some(function(item) { return item && item.isTieBreaker && didTeamGetCorrect(item); })) addBadge("tiebreaker_king");
         }
 
         if (levelName === "easy") addBadge("core_master");
@@ -6072,7 +6084,8 @@
             if (matchHistory.some(function(item) { return item.isTieBreaker && item.wasCorrect; })) award("tiebreaker_king");
         }
 
-        if (selectedPlayMode === "local" && lifelines[1].fiftyFifty && lifelines[1].extraTime && lifelines[2].fiftyFifty && lifelines[2].extraTime) {
+        var winningLocalTeam = score1 > score2 ? 1 : (score2 > score1 ? 2 : 0);
+        if (selectedPlayMode === "local" && winningLocalTeam > 0 && lifelines[winningLocalTeam].fiftyFifty && lifelines[winningLocalTeam].extraTime) {
             award("purist_mode");
         }
 
@@ -6154,9 +6167,7 @@
             var fbEntry = Object.assign({}, localEntry, {
                 timestamp: firebase.database.ServerValue.TIMESTAMP
             });
-            ensureFirebaseAnonAuth().then(function() {
-                return firebaseDb.ref("analytics/matches").push(fbEntry);
-            }).catch(function(err) {
+            firebaseDb.ref("analytics/matches").push(fbEntry).catch(function(err) {
                 console.error("Firebase analytics write error (check Database Rules for /analytics):", err);
             });
         }
@@ -6309,6 +6320,7 @@
 
     function showSummary() {
         clearInterval(timerInterval);
+        localRoundActive = false;
         clearInterval(autoAdvanceTimeout);
         stopHusaryAudio();
         if (window.speechSynthesis) window.speechSynthesis.cancel();
@@ -6371,7 +6383,7 @@
 
         if (liveRoomRef) {
             var roomToClean = liveRoomRef;
-            var finUpdates = {
+            roomToClean.update({
                 status: "finished",
                 levelName: currentPathName,
                 totalQuestions: activePath.length,
@@ -6379,12 +6391,9 @@
                 score2: score2,
                 maxStreak1: maxStreak1,
                 maxStreak2: maxStreak2,
-                matchHistory: matchHistory
-            };
-            Object.keys(indivPlayersMap).forEach(function(sId) {
-                finUpdates["students/" + sId] = indivPlayersMap[sId];
+                matchHistory: matchHistory,
+                students: indivPlayersMap
             });
-            roomToClean.update(finUpdates);
             // Remove finished room from Firebase 60 seconds after students view final scores
             clearTimeout(roomCleanupTimeout);
             roomCleanupTimeout = setTimeout(function() {
@@ -6402,8 +6411,6 @@
         clearInterval(timerInterval);
         clearInterval(autoAdvanceTimeout);
         isTieBreakerRound = false;
-        localTieBreakerSecondTurnPending = false;
-        extraTimeUsedThisQuestion = false;
         reserveTieBreakerPool = [];
         lastEvaluatedQIndex = -1;
         if (liveRoomRef) {
@@ -6442,7 +6449,8 @@
     function addCustomQuestion() {
         var track = document.getElementById("q-track").value;
         var topic = document.getElementById("q-topic").value.trim() || "Custom / مخصص";
-        var husaryCode = document.getElementById("q-husary-code").value.trim();
+        var rawHusary = document.getElementById("q-husary-code").value.replace(/\D/g, "");
+        var husaryCode = (rawHusary.length > 0 && rawHusary.length <= 6) ? ("000000" + rawHusary).slice(-6) : "";
         var husaryLabel = document.getElementById("q-husary-label").value.trim();
         var qEn = document.getElementById("q-text-en").value.trim();
         var qAr = document.getElementById("q-text-ar").value.trim();
@@ -6461,18 +6469,10 @@
             alert("Please enter the question and all 4 options in both English and Arabic! / يرجى ملء السؤال وجميع الخيارات الأربعة بالإنجليزية والعربية."); 
             return; 
         }
-        if (husaryCode) {
-            if (/^\d{1,6}$/.test(husaryCode)) {
-                husaryCode = ("000000" + husaryCode).slice(-6);
-            } else {
-                alert("⚠️ Al-Husary code must contain only digits (up to 6 digits, e.g., 001001).");
-                return;
-            }
-        }
         
         var newQ = {
             topic: topic,
-            husaryCode: husaryCode,
+            husaryCode: husaryCode.length === 6 ? husaryCode : "",
             husaryLabel: husaryLabel,
             qEn: qEn,
             qAr: qAr,
@@ -6485,8 +6485,8 @@
             correct: correct,
             explanation: exp
         };
-
-        function finishAddCustomQuestionUI(alertMsg) {
+        
+        function finalizeAddCustomQuestion(alertMsg) {
             var enabled = getEnabledTopicsForLevel(track);
             if (enabled.indexOf(topic) === -1) {
                 enabled.push(topic);
@@ -6497,9 +6497,9 @@
             document.getElementById("q-husary-label").value = "";
             document.getElementById("q-text-en").value = "";
             document.getElementById("q-text-ar").value = "";
-            for (var j = 0; j < 4; j++) { 
-                document.getElementById("opt-en-" + j).value = ""; 
-                document.getElementById("opt-ar-" + j).value = ""; 
+            for (var j = 0; j < 4; j++) {
+                document.getElementById("opt-en-" + j).value = "";
+                document.getElementById("opt-ar-" + j).value = "";
             }
             document.getElementById("q-exp").value = "";
             document.getElementById("manage-track-select").value = track;
@@ -6509,19 +6509,19 @@
             updateLevelMenuBadges();
             showAdminAlert(alertMsg);
         }
-        
+
         if (isFirebaseReady && firebaseDb) {
             firebaseDb.ref("customQuestions/" + track).push(newQ).then(function() {
-                finishAddCustomQuestionUI("☁️ Dual-language question saved & synced to Firebase Cloud!");
+                finalizeAddCustomQuestion("☁️ Dual-language question saved & synced to Firebase Cloud!");
             }).catch(function(err) {
-                console.error("Add custom question Firebase write error:", err);
-                alert("❌ Could not save question to Firebase Cloud: " + (err && err.message ? err.message : "Permission denied"));
+                console.error("Failed to save cloud question:", err);
+                alert("Could not save question to Firebase Cloud: " + (err && err.message ? err.message : "Permission denied"));
             });
         } else {
-            var existing = JSON.parse(localStorage.getItem("tajweed_duallang_" + track) || "[]");
+            var existing = safeGetLocalArray("tajweed_duallang_" + track);
             existing.push(newQ);
             localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(existing));
-            finishAddCustomQuestionUI("✅ Dual-language question saved locally!");
+            finalizeAddCustomQuestion("✅ Dual-language question saved locally!");
         }
     }
 
@@ -6534,9 +6534,9 @@
             });
         }
         var data = {
-            easy: cleanExportList((cloudCustomQuestions.easy && cloudCustomQuestions.easy.length > 0) ? cloudCustomQuestions.easy : JSON.parse(localStorage.getItem("tajweed_duallang_easy") || "[]")),
-            advanced: cleanExportList((cloudCustomQuestions.advanced && cloudCustomQuestions.advanced.length > 0) ? cloudCustomQuestions.advanced : JSON.parse(localStorage.getItem("tajweed_duallang_advanced") || "[]")),
-            expert: cleanExportList((cloudCustomQuestions.expert && cloudCustomQuestions.expert.length > 0) ? cloudCustomQuestions.expert : JSON.parse(localStorage.getItem("tajweed_duallang_expert") || "[]"))
+            easy: cleanExportList((cloudCustomQuestions.easy && cloudCustomQuestions.easy.length > 0) ? cloudCustomQuestions.easy : safeGetLocalArray("tajweed_duallang_easy")),
+            advanced: cleanExportList((cloudCustomQuestions.advanced && cloudCustomQuestions.advanced.length > 0) ? cloudCustomQuestions.advanced : safeGetLocalArray("tajweed_duallang_advanced")),
+            expert: cleanExportList((cloudCustomQuestions.expert && cloudCustomQuestions.expert.length > 0) ? cloudCustomQuestions.expert : safeGetLocalArray("tajweed_duallang_expert"))
         };
         var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
         var url = URL.createObjectURL(blob);
