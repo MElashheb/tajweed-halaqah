@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.13</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.14</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -192,6 +192,14 @@
         .custom-q-text { font-size: 0.9em; color: #1e293b; flex: 1; }
         .btn-danger-sm { background: #dc3545; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85em; }
         .btn-danger-sm:hover { background: #b91c1c; }
+        .custom-q-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+        .btn-edit-sm { background: #0284c7; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.85em; font-family: inherit; }
+        .btn-edit-sm:hover { background: #0369a1; }
+        .btn-cancel-edit-sm { background: #64748b; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.9em; font-family: inherit; display: none; }
+        .btn-cancel-edit-sm:hover { background: #475569; }
+        .editing-banner { display: none; background: #e0f2fe; border: 2px solid #0284c7; color: #0369a1; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-weight: bold; font-size: 0.9em; }
+        .custom-q-item.editing-active { border-color: #0284c7; background: #f0f9ff; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2); }
+
 
         .btn-warning { background: #d97706; color: #fff; }
         .btn-warning:hover { background: #b45309; }
@@ -719,6 +727,19 @@
                 </div>
             </div>
 
+            <div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:12px; margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                    <strong style="font-size:0.88em; color:#1b4332;">🎯 Topic Performance &amp; Accuracy Breakdown</strong>
+                    <select id="analytics-filter-mode" style="width:auto; padding:4px 8px; font-size:0.82em;">
+                        <option value="all">All Modes</option>
+                        <option value="local">Single Screen</option>
+                        <option value="live">Live Zoom (2 Teams)</option>
+                        <option value="individual">Individual Students</option>
+                    </select>
+                </div>
+                <div id="stat-topic-bars"></div>
+            </div>
+
             <div style="overflow-x:auto;">
                 <strong style="font-size:0.88em; color:#5b21b6; display:block; margin-bottom:6px;">🕒 Recent Matches (Last 15 Sessions)</strong>
                 <table class="analytics-table">
@@ -814,8 +835,9 @@
             <div id="topic-selector-container" class="topic-selector-grid"></div>
         </div>
 
-        <div class="section-box">
-            <div class="section-title">➕ Add Cloud-Synced Dual Language Question / إضافة سؤال سحابي</div>
+        <div class="section-box" id="custom-q-editor-box">
+            <div class="section-title" id="custom-q-form-title">➕ Add Cloud-Synced Dual Language Question / إضافة سؤال سحابي</div>
+            <div id="editing-custom-q-banner" class="editing-banner">✏️ Editing Custom Question — tweak text, Harakat, or options without re-entering everything, then save.</div>
             <div class="form-row">
                 <div class="form-group">
                     <label class="admin-card-label" for="q-track">Target Level / المستوى:</label>
@@ -882,7 +904,10 @@
                     <input type="text" id="q-exp" placeholder="Explanation in EN & AR...">
                 </div>
             </div>
-            <button type="button" class="action-btn" data-action="add-question" style="margin-top:5px;">Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال</button>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:5px;">
+                <button type="button" class="action-btn" id="btn-save-custom-q" data-action="add-question" style="margin-top:0; flex:1; min-width:220px;">Save &amp; Sync to Firebase Cloud / حفظ ومزامنة السؤال</button>
+                <button type="button" class="btn-cancel-edit-sm" id="btn-cancel-edit-q" data-action="cancel-edit-question">✖ Cancel Edit / إلغاء التعديل</button>
+            </div>
         </div>
 
         <div class="section-box">
@@ -4463,6 +4488,25 @@
             arSpan.textContent = stored[i].qAr;
             textDiv.appendChild(arSpan);
 
+            if (editingCustomQuestion && editingCustomQuestion.track === track && (
+                (editingCustomQuestion.fbKey && stored[i]._fbKey === editingCustomQuestion.fbKey) ||
+                (!editingCustomQuestion.fbKey && editingCustomQuestion.index === i)
+            )) {
+                itemDiv.classList.add("editing-active");
+            }
+
+            var actionsDiv = document.createElement("div");
+            actionsDiv.className = "custom-q-actions";
+
+            var editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "btn-edit-sm";
+            editBtn.setAttribute("data-action", "edit-custom-q");
+            editBtn.setAttribute("data-track", track);
+            editBtn.setAttribute("data-qindex", i);
+            if (stored[i]._fbKey) editBtn.setAttribute("data-fbkey", stored[i]._fbKey);
+            editBtn.textContent = "✏️ Edit";
+
             var delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "btn-danger-sm";
@@ -4472,13 +4516,18 @@
             if (stored[i]._fbKey) delBtn.setAttribute("data-fbkey", stored[i]._fbKey);
             delBtn.textContent = "🗑️ Delete";
 
+            actionsDiv.appendChild(editBtn);
+            actionsDiv.appendChild(delBtn);
+
             itemDiv.appendChild(textDiv);
-            itemDiv.appendChild(delBtn);
+            itemDiv.appendChild(actionsDiv);
             listContainer.appendChild(itemDiv);
         }
     }
 
     document.getElementById("manage-track-select").addEventListener("change", renderCustomQuestionsList);
+    var afModeEl = document.getElementById("analytics-filter-mode");
+    if (afModeEl) afModeEl.addEventListener("change", function() { renderAnalyticsLogsToUI(cachedAnalyticsLogs); });
 
     document.getElementById("admin-pass-input").addEventListener("keypress", function(e) {
         if (e.key === "Enter") { e.preventDefault(); verifyPassword(); }
@@ -5022,6 +5071,25 @@
                 renderTopicSelectorForLevel();
                 showAdminAlert("Cleared topics (kept 1 minimum active topic).");
             }
+        } else if (action === "edit-custom-q") {
+            var eTr = target.getAttribute("data-track");
+            var eIdx = parseInt(target.getAttribute("data-qindex"), 10);
+            var eFbKey = target.getAttribute("data-fbkey");
+            startEditingCustomQuestion(eTr, eIdx, eFbKey);
+        } else if (action === "cancel-edit-question") {
+            document.getElementById("q-topic").value = "";
+            document.getElementById("q-husary-code").value = "";
+            document.getElementById("q-husary-label").value = "";
+            document.getElementById("q-text-en").value = "";
+            document.getElementById("q-text-ar").value = "";
+            for (var cj = 0; cj < 4; cj++) {
+                document.getElementById("opt-en-" + cj).value = "";
+                document.getElementById("opt-ar-" + cj).value = "";
+            }
+            document.getElementById("q-exp").value = "";
+            setEditFormState(false, null);
+            renderCustomQuestionsList();
+            showAdminAlert("Edit cancelled.");
         } else if (action === "add-question") {
             addCustomQuestion();
         } else if (action === "delete-custom-q") {
@@ -6140,6 +6208,7 @@
     }
 
 
+    var editingCustomQuestion = null; // { track, index, fbKey }
     var cachedAnalyticsLogs = [];
     var LOCAL_ANALYTICS_KEY = "tajweed_local_analytics_v1";
 
@@ -6170,6 +6239,15 @@
             else championLabel = "Draw (" + score1 + " - " + score2 + ")";
         }
 
+        var topicStats = {};
+        matchHistory.forEach(function(item) {
+            if (!item || !item.topic) return;
+            var tKey = item.topic;
+            if (!topicStats[tKey]) topicStats[tKey] = { total: 0, correct: 0 };
+            topicStats[tKey].total++;
+            if (item.wasCorrect) topicStats[tKey].correct++;
+        });
+
         var localEntry = {
             timestamp: Date.now(),
             dateStr: new Date().toLocaleDateString(),
@@ -6179,7 +6257,8 @@
             questionsCount: totalQ,
             correctCount: correctQ,
             accuracyPct: accuracyPct,
-            champion: championLabel
+            champion: championLabel,
+            topicStats: topicStats
         };
 
         var localLogs = getLocalAnalyticsLogs();
@@ -6199,9 +6278,14 @@
     }
 
     function renderAnalyticsLogsToUI(logs) {
-        cachedAnalyticsLogs = logs;
+        cachedAnalyticsLogs = Array.isArray(logs) ? logs : [];
+        var modeFilterEl = document.getElementById("analytics-filter-mode");
+        var modeFilter = modeFilterEl ? modeFilterEl.value : "all";
+        var filteredLogs = (modeFilter && modeFilter !== "all")
+            ? cachedAnalyticsLogs.filter(function(m) { return m.mode === modeFilter; })
+            : cachedAnalyticsLogs;
 
-        var totalMatches = logs.length;
+        var totalMatches = filteredLogs.length;
         var totalPlayers = 0;
         var totalQuestions = 0;
         var totalCorrect = 0;
@@ -6209,7 +6293,7 @@
         var modeCounts = { local: 0, live: 0, individual: 0 };
         var levelCounts = { easy: 0, advanced: 0, expert: 0 };
 
-        logs.forEach(function(m) {
+        filteredLogs.forEach(function(m) {
             totalPlayers += (m.participants || 2);
             totalQuestions += (m.questionsCount || 0);
             totalCorrect += (m.correctCount || 0);
@@ -6236,6 +6320,53 @@
             { label: "⭐ Level 3: Expert", count: levelCounts.expert, color: "#7c3aed" }
         ], totalMatches);
 
+        var topicAgg = {};
+        filteredLogs.forEach(function(m) {
+            if (!m || !m.topicStats || typeof m.topicStats !== "object") return;
+            Object.keys(m.topicStats).forEach(function(tName) {
+                var st = m.topicStats[tName];
+                if (!st) return;
+                if (!topicAgg[tName]) topicAgg[tName] = { total: 0, correct: 0 };
+                topicAgg[tName].total += (st.total || 0);
+                topicAgg[tName].correct += (st.correct || 0);
+            });
+        });
+        var topicBarsEl = document.getElementById("stat-topic-bars");
+        if (topicBarsEl) {
+            var topicKeys = Object.keys(topicAgg).sort(function(a, b) {
+                return (topicAgg[b].total || 0) - (topicAgg[a].total || 0);
+            }).slice(0, 8);
+            if (topicKeys.length === 0) {
+                topicBarsEl.innerHTML = "<span style='font-size:0.84em; color:#64748b;'>Per-topic accuracy will appear as matches are completed.</span>";
+            } else {
+                topicBarsEl.innerHTML = "";
+                topicKeys.forEach(function(tName) {
+                    var info = topicAgg[tName];
+                    var acc = info.total > 0 ? Math.round((info.correct / info.total) * 100) : 0;
+                    var row = document.createElement("div");
+                    row.className = "stat-bar-row";
+                    var lbl = document.createElement("div");
+                    lbl.className = "stat-bar-label";
+                    var sL = document.createElement("span");
+                    sL.textContent = tName;
+                    var sR = document.createElement("span");
+                    sR.textContent = acc + "% (" + info.correct + "/" + info.total + ")";
+                    lbl.appendChild(sL);
+                    lbl.appendChild(sR);
+                    var track = document.createElement("div");
+                    track.className = "stat-bar-track";
+                    var fill = document.createElement("div");
+                    fill.className = "stat-bar-fill";
+                    fill.style.width = acc + "%";
+                    fill.style.background = acc >= 75 ? "#16a34a" : (acc >= 50 ? "#d97706" : "#dc2626");
+                    track.appendChild(fill);
+                    row.appendChild(lbl);
+                    row.appendChild(track);
+                    topicBarsEl.appendChild(row);
+                });
+            }
+        }
+
         var tbody = document.getElementById("analytics-recent-tbody");
         tbody.innerHTML = "";
         if (logs.length === 0) {
@@ -6243,7 +6374,7 @@
             return;
         }
 
-        logs.slice(0, 15).forEach(function(m) {
+        filteredLogs.slice(0, 15).forEach(function(m) {
             var tr = document.createElement("tr");
             var cells = [
                 m.dateStr || "-",
@@ -6471,6 +6602,82 @@
         updateMenuSubtitle();
     }
 
+    function setEditFormState(isEditing, questionObj) {
+        var titleEl = document.getElementById("custom-q-form-title");
+        var bannerEl = document.getElementById("editing-custom-q-banner");
+        var saveBtn = document.getElementById("btn-save-custom-q");
+        var cancelBtn = document.getElementById("btn-cancel-edit-q");
+
+        if (isEditing && questionObj) {
+            if (titleEl) titleEl.textContent = "✏️ Edit Cloud-Synced Dual Language Question / تعديل السؤال";
+            if (bannerEl) {
+                bannerEl.textContent = "✏️ Editing Question (" + (questionObj.topic || "Custom") + ") — tweak text, Harakat, or options without re-entering everything, then save.";
+                bannerEl.style.display = "block";
+            }
+            if (saveBtn) saveBtn.textContent = "💾 Update & Sync Question / تحديث ومزامنة السؤال";
+            if (cancelBtn) cancelBtn.style.display = "inline-block";
+        } else {
+            editingCustomQuestion = null;
+            if (titleEl) titleEl.textContent = "➕ Add Cloud-Synced Dual Language Question / إضافة سؤال سحابي";
+            if (bannerEl) bannerEl.style.display = "none";
+            if (saveBtn) saveBtn.textContent = "Save & Sync to Firebase Cloud / حفظ ومزامنة السؤال";
+            if (cancelBtn) cancelBtn.style.display = "none";
+        }
+    }
+
+    function startEditingCustomQuestion(track, idx, fbKey) {
+        var stored = (cloudCustomQuestions[track] && cloudCustomQuestions[track].length > 0)
+            ? cloudCustomQuestions[track]
+            : safeGetLocalArray("tajweed_duallang_" + track);
+        var targetQ = null;
+        if (fbKey) {
+            for (var k = 0; k < stored.length; k++) {
+                if (stored[k] && stored[k]._fbKey === fbKey) {
+                    targetQ = stored[k];
+                    idx = k;
+                    break;
+                }
+            }
+        }
+        if (!targetQ && idx >= 0 && idx < stored.length) {
+            targetQ = stored[idx];
+        }
+        if (!targetQ) {
+            alert("Could not find the selected custom question to edit.");
+            return;
+        }
+
+        editingCustomQuestion = {
+            track: track,
+            index: idx,
+            fbKey: targetQ._fbKey || fbKey || null
+        };
+
+        document.getElementById("q-track").value = track;
+        document.getElementById("q-topic").value = targetQ.topic || "";
+        document.getElementById("q-husary-code").value = targetQ.husaryCode || "";
+        document.getElementById("q-husary-label").value = targetQ.husaryLabel || "";
+        document.getElementById("q-text-en").value = targetQ.qEn || "";
+        document.getElementById("q-text-ar").value = targetQ.qAr || "";
+        var opts = Array.isArray(targetQ.options) ? targetQ.options : [];
+        for (var j = 0; j < 4; j++) {
+            var o = opts[j] || { en: "", ar: "" };
+            document.getElementById("opt-en-" + j).value = o.en || "";
+            document.getElementById("opt-ar-" + j).value = o.ar || "";
+        }
+        var corr = parseInt(targetQ.correct, 10);
+        document.getElementById("q-correct").value = (!isNaN(corr) && corr >= 0 && corr <= 3) ? String(corr) : "0";
+        document.getElementById("q-exp").value = targetQ.explanation || "";
+
+        setEditFormState(true, targetQ);
+        renderCustomQuestionsList();
+
+        var editorBox = document.getElementById("custom-q-editor-box");
+        if (editorBox) {
+            editorBox.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }
+
     function addCustomQuestion() {
         var track = document.getElementById("q-track").value;
         var topic = document.getElementById("q-topic").value.trim() || "Custom / مخصص";
@@ -6535,7 +6742,45 @@
             showAdminAlert(alertMsg);
         }
 
-        if (isFirebaseReady && firebaseDb) {
+        var prevEdit = editingCustomQuestion;
+        setEditFormState(false, null);
+
+        if (prevEdit) {
+            var oldTrack = prevEdit.track;
+            var oldIdx = prevEdit.index;
+            var oldFbKey = prevEdit.fbKey;
+
+            if (isFirebaseReady && firebaseDb) {
+                var updatePromise;
+                if (oldTrack === track && oldFbKey) {
+                    updatePromise = firebaseDb.ref("customQuestions/" + track + "/" + oldFbKey).set(newQ);
+                } else {
+                    var removeOldPromise = oldFbKey
+                        ? firebaseDb.ref("customQuestions/" + oldTrack + "/" + oldFbKey).remove()
+                        : Promise.resolve();
+                    updatePromise = removeOldPromise.then(function() {
+                        return firebaseDb.ref("customQuestions/" + track).push(newQ);
+                    });
+                }
+                updatePromise.then(function() {
+                    finalizeAddCustomQuestion("✏️ Custom question updated & synced to Firebase Cloud!");
+                }).catch(function(err) {
+                    console.error("Failed to update cloud question:", err);
+                    alert("Could not update question in Firebase Cloud: " + (err && err.message ? err.message : "Permission denied"));
+                });
+            } else {
+                var oldList = safeGetLocalArray("tajweed_duallang_" + oldTrack);
+                if (oldIdx >= 0 && oldIdx < oldList.length) {
+                    oldList.splice(oldIdx, 1);
+                }
+                localStorage.setItem("tajweed_duallang_" + oldTrack, JSON.stringify(oldList));
+
+                var newList = (oldTrack === track) ? oldList : safeGetLocalArray("tajweed_duallang_" + track);
+                newList.push(newQ);
+                localStorage.setItem("tajweed_duallang_" + track, JSON.stringify(newList));
+                finalizeAddCustomQuestion("✏️ Custom question updated locally!");
+            }
+        } else if (isFirebaseReady && firebaseDb) {
             firebaseDb.ref("customQuestions/" + track).push(newQ).then(function() {
                 finalizeAddCustomQuestion("☁️ Dual-language question saved & synced to Firebase Cloud!");
             }).catch(function(err) {
