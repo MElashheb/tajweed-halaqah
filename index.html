@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.13</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.14</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4711,7 +4711,7 @@ function verifyPassword() {
                 errorMsg.style.display = "block";
             });
     }
-        var provider = new firebase.auth.GoogleAuthProvider();
+        
         firebaseAuth.signInWithPopup(provider)
             .then(function(result) {
                 openAdminDashboard(result.user);
