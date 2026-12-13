@@ -299,13 +299,12 @@
     <!-- Firebase Admin Authentication Modal -->
     <div id="password-modal" class="modal-box">
         <h3>🔒 Teacher / Admin Sign-In / تسجيل دخول المشرف</h3>
-        <p style="font-size:0.86em; color:#475569; margin:0 0 12px 0;">Sign in with your Firebase Teacher Email & Password (or Google Account):</p>
-        <input type="email" id="admin-email-input" placeholder="Teacher Email (e.g., teacher@domain.com)">
+        <p style="font-size:0.86em; color:#475569; margin:0 0 12px 0;">Sign in with your authorized Firebase Admin Email &amp; Password:</p>
+        <input type="email" id="admin-email-input" placeholder="melashheb@gmail.com">
         <input type="password" id="admin-pass-input" placeholder="Firebase Password...">
         <div id="pass-error-msg">⚠️ Invalid email or password / البريد أو كلمة المرور غير صحيحة</div>
         <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:6px;">
             <button type="button" class="action-btn" id="btn-admin-login-submit" data-action="submit-password" style="width:auto; padding:8px 22px; margin-top:0;">Sign In / دخول</button>
-            <button type="button" class="nav-btn" data-action="google-signin-admin" style="background:#fff; border:1px solid #cbd5e1; color:#1e293b; padding:8px 16px;">🔵 Sign in with Google</button>
             <button type="button" class="nav-btn" data-action="cancel-password" style="padding:8px 18px;">Cancel / إلغاء</button>
         </div>
     </div>
@@ -1075,9 +1074,20 @@
             if (typeof firebase.auth === "function") {
                 firebaseAuth = firebase.auth();
                 firebaseAuth.onAuthStateChanged(function(user) {
+                    var isAllowed = isAllowedAdminUser(user);
+                    if (user && !user.isAnonymous && !isAllowed) {
+                        firebaseAuth.signOut().catch(function() {});
+                        return;
+                    }
                     var userLabel = document.getElementById("admin-logged-in-user");
                     if (userLabel) {
-                        userLabel.textContent = (user && !user.isAnonymous) ? ("✅ " + (user.email || user.displayName || "Authenticated")) : "Not signed in";
+                        userLabel.textContent = isAllowed ? ("✅ " + user.email) : "Not signed in";
+                    }
+                    if (!isAllowed && document.getElementById("admin-panel").style.display === "block") {
+                        document.getElementById("admin-panel").style.display = "none";
+                        document.getElementById("game-view-container").style.display = "block";
+                        document.getElementById("btn-game-view").classList.add("active");
+                        document.getElementById("btn-admin-view").classList.remove("active");
                     }
                 });
             }
@@ -4618,7 +4628,29 @@
         reader.readAsText(file);
     });
 
+    var ALLOWED_ADMIN_EMAIL = "melashheb@gmail.com";
+
+    function isAllowedAdminUser(user) {
+        return Boolean(
+            user &&
+            !user.isAnonymous &&
+            typeof user.email === "string" &&
+            user.email.trim().toLowerCase() === ALLOWED_ADMIN_EMAIL.toLowerCase()
+        );
+    }
+
     function openAdminDashboard(user) {
+        if (!isAllowedAdminUser(user)) {
+            if (firebaseAuth && firebaseAuth.currentUser && !firebaseAuth.currentUser.isAnonymous) {
+                firebaseAuth.signOut().catch(function() {});
+            }
+            var errorMsg = document.getElementById("pass-error-msg");
+            if (errorMsg) {
+                errorMsg.textContent = "⚠️ Access restricted to " + ALLOWED_ADMIN_EMAIL;
+                errorMsg.style.display = "block";
+            }
+            return;
+        }
         document.getElementById("password-modal").style.display = "none";
         document.getElementById("admin-pass-input").value = "";
         document.getElementById("pass-error-msg").style.display = "none";
@@ -4659,6 +4691,11 @@
             errorMsg.style.display = "block";
             return;
         }
+        if (emailVal.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) {
+            errorMsg.textContent = "⚠️ Only " + ALLOWED_ADMIN_EMAIL + " is authorized for Admin access.";
+            errorMsg.style.display = "block";
+            return;
+        }
 
         errorMsg.style.display = "none";
         submitBtn.disabled = true;
@@ -4668,30 +4705,18 @@
             .then(function(userCredential) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Sign In / دخول";
+                if (!isAllowedAdminUser(userCredential.user)) {
+                    firebaseAuth.signOut().catch(function() {});
+                    errorMsg.textContent = "⚠️ Only " + ALLOWED_ADMIN_EMAIL + " is authorized for Admin access.";
+                    errorMsg.style.display = "block";
+                    return;
+                }
                 openAdminDashboard(userCredential.user);
             })
             .catch(function(err) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Sign In / دخول";
                 errorMsg.textContent = "⚠️ " + (err.message || "Authentication failed");
-                errorMsg.style.display = "block";
-            });
-    }
-
-    function signInAdminWithGoogle() {
-        var errorMsg = document.getElementById("pass-error-msg");
-        if (!firebaseAuth) {
-            errorMsg.textContent = "⚠️ Firebase Auth SDK not initialized.";
-            errorMsg.style.display = "block";
-            return;
-        }
-        var provider = new firebase.auth.GoogleAuthProvider();
-        firebaseAuth.signInWithPopup(provider)
-            .then(function(result) {
-                openAdminDashboard(result.user);
-            })
-            .catch(function(err) {
-                errorMsg.textContent = "⚠️ " + (err.message || "Google sign-in failed");
                 errorMsg.style.display = "block";
             });
     }
@@ -4705,13 +4730,15 @@
             var view = target.getAttribute("data-view");
             if (view === "admin") {
                 if (document.getElementById("admin-panel").style.display === "block") return;
-                if (firebaseAuth && firebaseAuth.currentUser && !firebaseAuth.currentUser.isAnonymous) {
+                if (firebaseAuth && firebaseAuth.currentUser && isAllowedAdminUser(firebaseAuth.currentUser)) {
                     openAdminDashboard(firebaseAuth.currentUser);
                     return;
                 }
                 document.getElementById("pass-error-msg").style.display = "none";
                 document.getElementById("password-modal").style.display = "block";
-                document.getElementById("admin-email-input").focus();
+                var emailInp = document.getElementById("admin-email-input");
+                if (!emailInp.value.trim()) emailInp.value = ALLOWED_ADMIN_EMAIL;
+                document.getElementById("admin-pass-input").focus();
             } else {
                 document.getElementById("password-modal").style.display = "none";
                 document.getElementById("admin-panel").style.display = "none";
@@ -4859,8 +4886,6 @@
             }
         } else if (action === "submit-password") {
             verifyPassword();
-        } else if (action === "google-signin-admin") {
-            signInAdminWithGoogle();
         } else if (action === "admin-sign-out") {
             if (firebaseAuth) {
                 firebaseAuth.signOut().then(function() {
