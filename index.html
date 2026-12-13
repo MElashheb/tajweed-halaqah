@@ -3638,19 +3638,12 @@
                 }
                 autoSec--;
                 if (autoSec > 0) {
-                    nextBtn.textContent = "Next in " + autoSec + "s... (or Click Now) →";
-                } else {
-                    clearInterval(autoAdvanceTimeout);
-                    nextQuestion();
-                }
-            }, 1000);
-        }
-    } else {
-                    clearInterval(autoAdvanceTimeout);
-                    nextQuestion();
-                }
-            }, 1000);
-        }
+                nextBtn.textContent = "Next in " + autoSec + "s... (or Click Now) →";
+            } else {
+                clearInterval(autoAdvanceTimeout);
+                nextQuestion();
+            }
+        }, 1000);
     }
 
     function attachTeamPickBadges(buttons, t1Choice, t2Choice) {
