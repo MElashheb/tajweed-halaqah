@@ -4710,7 +4710,7 @@ function verifyPassword() {
                 errorMsg.textContent = "⚠️ " + (err.message || "Authentication failed");
                 errorMsg.style.display = "block";
             });
-    }
+    
         
         firebaseAuth.signInWithPopup(provider)
             .then(function(result) {
