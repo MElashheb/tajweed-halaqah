@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.10</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.12</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -296,16 +296,15 @@
         </div>
     </div>
 
-    <!-- Firebase Admin Authentication Modal -->
+    <!-- Firebase Admin Authentication Modal (Locked to Single Admin Account) -->
     <div id="password-modal" class="modal-box">
         <h3>🔒 Teacher / Admin Sign-In / تسجيل دخول المشرف</h3>
-        <p style="font-size:0.86em; color:#475569; margin:0 0 12px 0;">Sign in with your Firebase Teacher Email & Password (or Google Account):</p>
-        <input type="email" id="admin-email-input" placeholder="Teacher Email (e.g., teacher@domain.com)">
+        <p style="font-size:0.86em; color:#475569; margin:0 0 12px 0;">Restricted to authorized admin email & password only:</p>
+        <input type="email" id="admin-email-input" placeholder="Admin Email">
         <input type="password" id="admin-pass-input" placeholder="Firebase Password...">
         <div id="pass-error-msg">⚠️ Invalid email or password / البريد أو كلمة المرور غير صحيحة</div>
         <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:6px;">
             <button type="button" class="action-btn" id="btn-admin-login-submit" data-action="submit-password" style="width:auto; padding:8px 22px; margin-top:0;">Sign In / دخول</button>
-            <button type="button" class="nav-btn" data-action="google-signin-admin" style="background:#fff; border:1px solid #cbd5e1; color:#1e293b; padding:8px 16px;">🔵 Sign in with Google</button>
             <button type="button" class="nav-btn" data-action="cancel-password" style="padding:8px 18px;">Cancel / إلغاء</button>
         </div>
     </div>
@@ -1075,9 +1074,13 @@
             if (typeof firebase.auth === "function") {
                 firebaseAuth = firebase.auth();
                 firebaseAuth.onAuthStateChanged(function(user) {
+                    if (user && !user.isAnonymous && !isAllowedAdminUser(user)) {
+                        firebaseAuth.signOut().catch(function() {});
+                        return;
+                    }
                     var userLabel = document.getElementById("admin-logged-in-user");
                     if (userLabel) {
-                        userLabel.textContent = (user && !user.isAnonymous) ? ("✅ " + (user.email || user.displayName || "Authenticated")) : "Not signed in";
+                        userLabel.textContent = (user && !user.isAnonymous && isAllowedAdminUser(user)) ? ("✅ " + user.email) : "Not signed in";
                     }
                 });
             }
@@ -2620,6 +2623,140 @@
         ]
     };
 
+    function sanitizeImportedQuestion(q) {
+        if (!q || typeof q !== "object") return null;
+        var qEn = String(q.qEn || "").trim();
+        var qAr = String(q.qAr || "").trim();
+        if (!qEn && !qAr) return null;
+        if (!Array.isArray(q.options) || q.options.length < 2) return null;
+
+        var qType = (q.type === "spot-word") ? "spot-word" : "mcq";
+        var maxOpts = (qType === "spot-word") ? q.options.length : Math.min(4, q.options.length);
+        var cleanOpts = [];
+        for (var i = 0; i < maxOpts; i++) {
+            var opt = q.options[i] || { en: "", ar: "" };
+            var enStr = String(opt.en || "").trim();
+            var arStr = String(opt.ar || "").trim();
+            if (enStr || arStr) {
+                cleanOpts.push({ en: enStr, ar: arStr });
+            }
+        }
+        if (cleanOpts.length < 2) return null;
+
+        var rawCode = String(q.husaryCode || "").trim();
+        if (rawCode && /^\d+$/.test(rawCode) && rawCode.length < 6) {
+            rawCode = ("000000" + rawCode).slice(-6);
+        }
+        var correctIdx = parseInt(q.correct, 10);
+        if (isNaN(correctIdx) || correctIdx < 0 || correctIdx >= cleanOpts.length) correctIdx = 0;
+
+        return {
+            type: qType,
+            topic: String(q.topic || "Custom / مخصص").trim(),
+            husaryCode: rawCode.length === 6 ? rawCode : "",
+            husaryLabel: String(q.husaryLabel || "").trim(),
+            qEn: qEn,
+            qAr: qAr,
+            options: cleanOpts,
+            correct: correctIdx,
+            explanation: String(q.explanation || "No explanation / لا توجد ملاحظة.").trim()
+        };
+    }
+
+    function processBulkJsonImport(rawText) {
+        var cleanedText = String(rawText || "").trim();
+        // Strip optional markdown ```json fences if pasted directly from an AI response
+        cleanedText = cleanedText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+        if (!cleanedText) {
+            alert("Please paste valid JSON or choose a .json file first.");
+            return;
+        }
+
+        var imported;
+        try {
+            imported = JSON.parse(cleanedText);
+        } catch (err) {
+            alert("Invalid JSON syntax: " + err.message);
+            return;
+        }
+
+        var mode = document.getElementById("import-mode-select").value || "merge";
+        var totalAdded = 0;
+        var cloudWritePromises = [];
+
+        ["easy", "advanced", "expert"].forEach(function(lvl) {
+            if (!Array.isArray(imported[lvl])) return;
+            var validBatch = [];
+            imported[lvl].forEach(function(rawQ) {
+                var cleanQ = sanitizeImportedQuestion(rawQ);
+                if (cleanQ) validBatch.push(cleanQ);
+            });
+            if (validBatch.length === 0) return;
+
+            totalAdded += validBatch.length;
+
+            // Ensure imported topics are enabled in level topic filters
+            var enabled = getEnabledTopicsForLevel(lvl);
+            var topicsChanged = false;
+            validBatch.forEach(function(qItem) {
+                if (enabled.indexOf(qItem.topic) === -1) {
+                    enabled.push(qItem.topic);
+                    topicsChanged = true;
+                }
+            });
+            if (topicsChanged) saveEnabledTopicsForLevel(lvl, enabled);
+
+            if (mode === "replace") {
+                localStorage.setItem("tajweed_duallang_" + lvl, JSON.stringify(validBatch));
+                if (isFirebaseReady && firebaseDb) {
+                    var lvlRef = firebaseDb.ref("customQuestions/" + lvl);
+                    cloudWritePromises.push(
+                        lvlRef.remove().then(function() {
+                            return Promise.all(validBatch.map(function(qItem) { return lvlRef.push(qItem); }));
+                        })
+                    );
+                }
+            } else {
+                var existing = (cloudCustomQuestions[lvl] && cloudCustomQuestions[lvl].length > 0)
+                    ? cloudCustomQuestions[lvl].map(function(item) {
+                        var copy = Object.assign({}, item);
+                        delete copy._fbKey;
+                        return copy;
+                    })
+                    : safeGetLocalArray("tajweed_duallang_" + lvl);
+
+                var merged = existing.concat(validBatch);
+                localStorage.setItem("tajweed_duallang_" + lvl, JSON.stringify(merged));
+                if (isFirebaseReady && firebaseDb) {
+                    var pushRef = firebaseDb.ref("customQuestions/" + lvl);
+                    validBatch.forEach(function(qItem) {
+                        cloudWritePromises.push(pushRef.push(qItem));
+                    });
+                }
+            }
+        });
+
+        if (totalAdded === 0) {
+            alert("No valid questions found in JSON. Make sure arrays are under 'easy', 'advanced', or 'expert'.");
+            return;
+        }
+
+        renderCustomQuestionsList();
+        renderTopicSelectorForLevel();
+        updateLevelMenuBadges();
+        if (cloudWritePromises.length > 0) {
+            Promise.all(cloudWritePromises).then(function() {
+                showAdminAlert("✅ Imported " + totalAdded + " questions (" + (mode === "merge" ? "Merged" : "Replaced") + ") & synced to Cloud!");
+            }).catch(function(err) {
+                console.error("Bulk cloud sync failed:", err);
+                alert("Imported " + totalAdded + " questions locally, but Firebase cloud sync failed: " + (err && err.message ? err.message : "Permission denied"));
+            });
+        } else {
+            showAdminAlert("✅ Imported " + totalAdded + " questions (" + (mode === "merge" ? "Merged" : "Replaced") + ") locally!");
+        }
+    }
+
+
     // Google Sheets Question Bank State & Sync
     function safeGetLocalArray(storageKey) {
         try {
@@ -3066,7 +3203,7 @@
         }
 
         liveRoomRef.set({
-		    hostUid: (firebaseAuth && firebaseAuth.currentUser) ? firebaseAuth.currentUser.uid : null,
+            hostUid: (firebaseAuth && firebaseAuth.currentUser) ? firebaseAuth.currentUser.uid : "anon_host",
             status: "lobby",
             roomMode: selectedPlayMode,
             levelName: currentPathName,
@@ -3311,7 +3448,9 @@
         var t1Faster = false;
         var t2Faster = false;
         if (t1Correct && t2Correct) {
-            if (ans1.timestamp <= ans2.timestamp) t1Faster = true;
+            var ts1 = (typeof ans1.timestamp === "number") ? ans1.timestamp : Number.MAX_SAFE_INTEGER;
+            var ts2 = (typeof ans2.timestamp === "number") ? ans2.timestamp : Number.MAX_SAFE_INTEGER;
+            if (ts1 <= ts2) t1Faster = true;
             else t2Faster = true;
         } else if (t1Correct) {
             t1Faster = true;
@@ -3402,7 +3541,8 @@
         Object.keys(answersMap).forEach(function(sId) {
             var entry = answersMap[sId];
             if (entry && entry.choice === qData.correct) {
-                correctList.push({ sId: sId, timestamp: entry.timestamp || 9999999999999 });
+                var validTs = (typeof entry.timestamp === "number") ? entry.timestamp : Number.MAX_SAFE_INTEGER;
+                correctList.push({ sId: sId, timestamp: validTs });
             }
         });
         correctList.sort(function(a, b) { return a.timestamp - b.timestamp; });
@@ -3484,16 +3624,28 @@
     }
 
     function triggerPostRoundAutoAdvance() {
+        clearInterval(autoAdvanceTimeout);
         showNextButton();
         if (document.getElementById("chk-auto-advance").checked) {
+            var expectedRoundIndex = currentQuestion;
             var nextBtn = document.getElementById("next-btn");
             var autoSec = 5;
             nextBtn.textContent = "Next in " + autoSec + "s... (or Click Now) →";
             autoAdvanceTimeout = setInterval(function() {
+                if (!liveRoundResolved || currentQuestion !== expectedRoundIndex) {
+                    clearInterval(autoAdvanceTimeout);
+                    return;
+                }
                 autoSec--;
                 if (autoSec > 0) {
                     nextBtn.textContent = "Next in " + autoSec + "s... (or Click Now) →";
                 } else {
+                    clearInterval(autoAdvanceTimeout);
+                    nextQuestion();
+                }
+            }, 1000);
+        }
+    } else {
                     clearInterval(autoAdvanceTimeout);
                     nextQuestion();
                 }
@@ -3618,18 +3770,7 @@
                     ? roomVal.students[savedStudentId]
                     : null;
 
-                if (!existingStudent && enteredName && roomVal.students) {
-                    var normalizedEntered = enteredName.toLowerCase();
-                    var matchedKey = Object.keys(roomVal.students).find(function(k) {
-                        var st = roomVal.students[k];
-                        return st && st.name && st.name.trim().toLowerCase() === normalizedEntered;
-                    });
-                    if (matchedKey) {
-                        savedStudentId = matchedKey;
-                        existingStudent = roomVal.students[matchedKey];
-                        sessionStorage.setItem(storageKey, savedStudentId);
-                    }
-                }
+                // Reconnect only via same-browser sessionStorage key to prevent two students with the same name from colliding
 
                 if (existingStudent) {
                     playerRole = "individual";
@@ -4474,139 +4615,6 @@
         if (e.key === "Enter") { e.preventDefault(); verifyPassword(); }
     });
 
-    function sanitizeImportedQuestion(q) {
-        if (!q || typeof q !== "object") return null;
-        var qEn = String(q.qEn || "").trim();
-        var qAr = String(q.qAr || "").trim();
-        if (!qEn && !qAr) return null;
-        if (!Array.isArray(q.options) || q.options.length < 2) return null;
-
-        var qType = (q.type === "spot-word") ? "spot-word" : "mcq";
-        var maxOpts = (qType === "spot-word") ? q.options.length : Math.min(4, q.options.length);
-        var cleanOpts = [];
-        for (var i = 0; i < maxOpts; i++) {
-            var opt = q.options[i] || { en: "", ar: "" };
-            var enStr = String(opt.en || "").trim();
-            var arStr = String(opt.ar || "").trim();
-            if (enStr || arStr) {
-                cleanOpts.push({ en: enStr, ar: arStr });
-            }
-        }
-        if (cleanOpts.length < 2) return null;
-
-        var rawCode = String(q.husaryCode || "").trim();
-        if (rawCode && /^\d+$/.test(rawCode) && rawCode.length < 6) {
-            rawCode = ("000000" + rawCode).slice(-6);
-        }
-        var correctIdx = parseInt(q.correct, 10);
-        if (isNaN(correctIdx) || correctIdx < 0 || correctIdx >= cleanOpts.length) correctIdx = 0;
-
-        return {
-            type: qType,
-            topic: String(q.topic || "Custom / مخصص").trim(),
-            husaryCode: rawCode.length === 6 ? rawCode : "",
-            husaryLabel: String(q.husaryLabel || "").trim(),
-            qEn: qEn,
-            qAr: qAr,
-            options: cleanOpts,
-            correct: correctIdx,
-            explanation: String(q.explanation || "No explanation / لا توجد ملاحظة.").trim()
-        };
-    }
-
-    function processBulkJsonImport(rawText) {
-        var cleanedText = String(rawText || "").trim();
-        // Strip optional markdown ```json fences if pasted directly from an AI response
-        cleanedText = cleanedText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-        if (!cleanedText) {
-            alert("Please paste valid JSON or choose a .json file first.");
-            return;
-        }
-
-        var imported;
-        try {
-            imported = JSON.parse(cleanedText);
-        } catch (err) {
-            alert("Invalid JSON syntax: " + err.message);
-            return;
-        }
-
-        var mode = document.getElementById("import-mode-select").value || "merge";
-        var totalAdded = 0;
-        var cloudWritePromises = [];
-
-        ["easy", "advanced", "expert"].forEach(function(lvl) {
-            if (!Array.isArray(imported[lvl])) return;
-            var validBatch = [];
-            imported[lvl].forEach(function(rawQ) {
-                var cleanQ = sanitizeImportedQuestion(rawQ);
-                if (cleanQ) validBatch.push(cleanQ);
-            });
-            if (validBatch.length === 0) return;
-
-            totalAdded += validBatch.length;
-
-            // Ensure imported topics are enabled in level topic filters
-            var enabled = getEnabledTopicsForLevel(lvl);
-            var topicsChanged = false;
-            validBatch.forEach(function(qItem) {
-                if (enabled.indexOf(qItem.topic) === -1) {
-                    enabled.push(qItem.topic);
-                    topicsChanged = true;
-                }
-            });
-            if (topicsChanged) saveEnabledTopicsForLevel(lvl, enabled);
-
-            if (mode === "replace") {
-                localStorage.setItem("tajweed_duallang_" + lvl, JSON.stringify(validBatch));
-                if (isFirebaseReady && firebaseDb) {
-                    var lvlRef = firebaseDb.ref("customQuestions/" + lvl);
-                    cloudWritePromises.push(
-                        lvlRef.remove().then(function() {
-                            return Promise.all(validBatch.map(function(qItem) { return lvlRef.push(qItem); }));
-                        })
-                    );
-                }
-            } else {
-                var existing = (cloudCustomQuestions[lvl] && cloudCustomQuestions[lvl].length > 0)
-                    ? cloudCustomQuestions[lvl].map(function(item) {
-                        var copy = Object.assign({}, item);
-                        delete copy._fbKey;
-                        return copy;
-                    })
-                    : safeGetLocalArray("tajweed_duallang_" + lvl);
-
-                var merged = existing.concat(validBatch);
-                localStorage.setItem("tajweed_duallang_" + lvl, JSON.stringify(merged));
-                if (isFirebaseReady && firebaseDb) {
-                    var pushRef = firebaseDb.ref("customQuestions/" + lvl);
-                    validBatch.forEach(function(qItem) {
-                        cloudWritePromises.push(pushRef.push(qItem));
-                    });
-                }
-            }
-        });
-
-        if (totalAdded === 0) {
-            alert("No valid questions found in JSON. Make sure arrays are under 'easy', 'advanced', or 'expert'.");
-            return;
-        }
-
-        renderCustomQuestionsList();
-        renderTopicSelectorForLevel();
-        updateLevelMenuBadges();
-        if (cloudWritePromises.length > 0) {
-            Promise.all(cloudWritePromises).then(function() {
-                showAdminAlert("✅ Imported " + totalAdded + " questions (" + (mode === "merge" ? "Merged" : "Replaced") + ") & synced to Cloud!");
-            }).catch(function(err) {
-                console.error("Bulk cloud sync failed:", err);
-                alert("Imported " + totalAdded + " questions locally, but Firebase cloud sync failed: " + (err && err.message ? err.message : "Permission denied"));
-            });
-        } else {
-            showAdminAlert("✅ Imported " + totalAdded + " questions (" + (mode === "merge" ? "Merged" : "Replaced") + ") locally!");
-        }
-    }
-
     document.getElementById("import-file-input").addEventListener("change", function(e) {
         var file = e.target.files[0];
         if (!file) return;
@@ -4618,7 +4626,29 @@
         reader.readAsText(file);
     });
 
+    var ALLOWED_ADMIN_EMAIL = "melashheb@gmail.com";
+
+    function isAllowedAdminUser(user) {
+        return Boolean(
+            user &&
+            !user.isAnonymous &&
+            user.email &&
+            user.email.trim().toLowerCase() === ALLOWED_ADMIN_EMAIL.toLowerCase()
+        );
+    }
+
     function openAdminDashboard(user) {
+        if (!isAllowedAdminUser(user)) {
+            if (firebaseAuth && user && !user.isAnonymous) {
+                firebaseAuth.signOut().catch(function() {});
+            }
+            var errEl = document.getElementById("pass-error-msg");
+            if (errEl) {
+                errEl.textContent = "⚠️ Access restricted to authorized admin account only.";
+                errEl.style.display = "block";
+            }
+            return;
+        }
         document.getElementById("password-modal").style.display = "none";
         document.getElementById("admin-pass-input").value = "";
         document.getElementById("pass-error-msg").style.display = "none";
@@ -4630,7 +4660,7 @@
         document.getElementById("set-public-game-url").value = getCleanGameUrl();
         var userLabel = document.getElementById("admin-logged-in-user");
         if (userLabel && user) {
-            userLabel.textContent = "✅ " + (user.email || user.displayName || "Authenticated");
+            userLabel.textContent = "✅ " + user.email;
         }
         updateFirebaseStatusBadges();
         var gsTotal = sheetQuestions.easy.length + sheetQuestions.advanced.length + sheetQuestions.expert.length;
@@ -4659,6 +4689,11 @@
             errorMsg.style.display = "block";
             return;
         }
+        if (emailVal.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) {
+            errorMsg.textContent = "⚠️ Access restricted to authorized admin account only.";
+            errorMsg.style.display = "block";
+            return;
+        }
 
         errorMsg.style.display = "none";
         submitBtn.disabled = true;
@@ -4668,6 +4703,12 @@
             .then(function(userCredential) {
                 submitBtn.disabled = false;
                 submitBtn.textContent = "Sign In / دخول";
+                if (!isAllowedAdminUser(userCredential.user)) {
+                    firebaseAuth.signOut().catch(function() {});
+                    errorMsg.textContent = "⚠️ This account is not authorized for Admin access.";
+                    errorMsg.style.display = "block";
+                    return;
+                }
                 openAdminDashboard(userCredential.user);
             })
             .catch(function(err) {
@@ -4677,14 +4718,6 @@
                 errorMsg.style.display = "block";
             });
     }
-
-    function signInAdminWithGoogle() {
-        var errorMsg = document.getElementById("pass-error-msg");
-        if (!firebaseAuth) {
-            errorMsg.textContent = "⚠️ Firebase Auth SDK not initialized.";
-            errorMsg.style.display = "block";
-            return;
-        }
         var provider = new firebase.auth.GoogleAuthProvider();
         firebaseAuth.signInWithPopup(provider)
             .then(function(result) {
@@ -4705,7 +4738,7 @@
             var view = target.getAttribute("data-view");
             if (view === "admin") {
                 if (document.getElementById("admin-panel").style.display === "block") return;
-                if (firebaseAuth && firebaseAuth.currentUser && !firebaseAuth.currentUser.isAnonymous) {
+                if (firebaseAuth && firebaseAuth.currentUser && isAllowedAdminUser(firebaseAuth.currentUser)) {
                     openAdminDashboard(firebaseAuth.currentUser);
                     return;
                 }
@@ -4859,8 +4892,7 @@
             }
         } else if (action === "submit-password") {
             verifyPassword();
-        } else if (action === "google-signin-admin") {
-            signInAdminWithGoogle();
+
         } else if (action === "admin-sign-out") {
             if (firebaseAuth) {
                 firebaseAuth.signOut().then(function() {
@@ -6413,13 +6445,14 @@
         isTieBreakerRound = false;
         reserveTieBreakerPool = [];
         lastEvaluatedQIndex = -1;
-        if (liveRoomRef) {
+        var roomRefToDelete = liveRoomRef;
+        cleanupFirebaseListeners();
+        if (roomRefToDelete) {
             try {
-
-                liveRoomRef.remove();
+                var rmPromise = roomRefToDelete.remove();
+                if (rmPromise && typeof rmPromise.catch === "function") rmPromise.catch(function() {});
             } catch (e) {}
         }
-        cleanupFirebaseListeners();
         liveRoomCode = null;
         playerRoomCode = null;
         roomLimitAudioReplays = false;
