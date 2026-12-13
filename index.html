@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.14</title>
+    <title>Tajweed Halaqah Challenge - Zoom & Classroom Edition v12.15</title>
     <!-- Google Fonts for Amiri & Scheherazade New -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3645,6 +3645,7 @@
             }
         }, 1000);
     }
+	}
 
     function attachTeamPickBadges(buttons, t1Choice, t2Choice) {
         for (var i = 0; i < buttons.length; i++) {
@@ -4710,7 +4711,7 @@ function verifyPassword() {
                 errorMsg.textContent = "⚠️ " + (err.message || "Authentication failed");
                 errorMsg.style.display = "block";
             });
-    
+    }
         
         firebaseAuth.signInWithPopup(provider)
             .then(function(result) {
